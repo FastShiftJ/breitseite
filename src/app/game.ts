@@ -25,14 +25,20 @@ export class Game {
     this.scene = new MenuScene(this.renderer); this.menu = new Menu(ui, this.profile);
     this.menu.onSound = (k) => this.audio.ui(k); this.menu.onStart = () => void this.start(); this.menu.onSettings = () => this.applySettings();
     this.menu.onShip = () => this.showShip(); this.menu.onTab = () => this.frameShip();
-    let drag = false; canvas.addEventListener('pointerdown', () => { drag = !this.battle; }); addEventListener('pointerup', () => { drag = false; }); addEventListener('pointermove', (e) => { if (drag) this.scene.drag(-e.movementX); }); addEventListener('resize', () => this.frameShip());
+    // Schiff im Hafen drehen: auf freier Fläche seitlich ziehen, senkrecht bleibt Scrollen
+    let drag = -1, dragX = 0; const root = this.menu.root;
+    root.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('.glass,button,label,select')) { drag = e.pointerId; dragX = e.clientX; } });
+    root.addEventListener('pointermove', (e) => { if (e.pointerId === drag) { this.scene.drag(dragX - e.clientX); dragX = e.clientX; } });
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag = -1; });
+    this.controls.onTouchChange = () => { const b = this.battle; if (!b) return; b.hud.dispose(); b.hud = this.makeHud(b.world, b.view, b.rig, b.pc); };
+    addEventListener('resize', () => this.frameShip());
     this.controls.onAction = (a) => this.action(a);
     this.controls.onLockLost = () => { if (this.battle && !this.battle.hud.mapOpen && !this.battle.world.over) this.pause(true); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.battle && !this.battle.world.over) this.pause(true); });
     this.showShip(); this.scene.enter(); this.menu.setThumbs(this.scene.thumbnails());
     requestAnimationFrame((t) => { this.last = t; this.loop(t); });
   }
-  private frameShip() { const wide = innerWidth >= 1000; this.scene.shift.x = wide ? (this.menu.hero ? 0.13 : 0) : 0; this.scene.shift.y = wide ? -0.05 : this.menu.hero ? 0.26 : 0; }
+  private frameShip() { const wide = innerWidth >= 1000; this.scene.shift.x = wide ? (this.menu.hero ? 0.13 : 0) : 0; this.scene.shift.y = wide ? -0.05 : this.menu.hero ? 0.1 : 0; }
   private showShip() { const id = this.profile.data.selected, p = this.profile.ship(id); this.scene.show(id, p.paint, p.flag); }
 
   private applySettings(first = false) {
@@ -50,25 +56,30 @@ export class Game {
     this.menu.show(false); this.scene.leave(); this.endBattle();
     const world = new World({ map: d.last.map, mode: d.last.mode, difficulty: d.last.difficulty, teamSize: d.last.teamSize, seed, player: { ship: id, modules: p.modules, paint: p.paint, flag: p.flag, name: d.name } });
     const view = new BattleView(this.renderer, world), rig = new CameraRig(this.renderer.camera), pc = new PlayerController(world, world.player!, rig, d.settings);
-    this.controls.enabled = false; const hud = new Hud(this.ui, world, pc, rig, (s) => view.views.get(s), this.controls.touch);
+    this.controls.enabled = false; const hud = this.makeHud(world, view, rig, pc);
     rig.shakeScale = d.settings.shake ? 1 : 0; view.onShake = (x, z, k) => rig.shakeAt(x, z, k);
-    hud.onAction = (a) => this.action(a); hud.onReady = () => this.audio.ready(); hud.onTouch = (k, v) => { if (k === 'rudder') this.controls.touchRudder = v; else this.controls.touchFire = v > 0; };
     this.battle = { world, view, rig, pc, hud, acc: 0, paused: false, ended: 0, hints: this.hints(), ticks: 0 };
     this.controls.enabled = true; load.classList.add('out'); setTimeout(() => load.remove(), 450); this.audio.horn(); this.busy = false;
     hud.showHint(`<b>${world.mode.name}</b> ${world.mode.goal}`, 6);
+  }
+  private makeHud(world: World, view: BattleView, rig: CameraRig, pc: PlayerController) {
+    const c = this.controls, hud = new Hud(this.ui, world, pc, rig, (s) => view.views.get(s), c.touch);
+    hud.onAction = (a) => this.action(a); hud.onReady = () => this.audio.ready(); hud.onLook = (x, y) => c.look(x, y);
+    hud.onTouch = (k, v) => { if (k === 'rudder') c.touchRudder = v; else if (k === 'fire') c.touchFire = v > 0; else c.touchBoost = v > 0; };
+    return hud;
   }
   private hints() {
     const t = this.controls.touch, cv = this.profile.data.selected && this.profile.ship(this.profile.data.selected).battles === 0; if (!cv) return [];
     const carrier = ['albatros', 'kondor'].includes(this.profile.data.selected);
     return [
       { at: 7, html: t ? '<b>Fahrt</b> Mit ＋ und － den Telegrafen stellen, unten steuern. Große Schiffe reagieren träge.' : '<b>Fahrt</b> W und S stellen den Telegrafen, A und D das Ruder. Große Schiffe reagieren träge.' },
-      carrier ? { at: 17, html: '<b>Staffeln</b> Mit 1, 2 und 3 starten. In der Luft lenkst du mit der Maus, Feuern löst den Angriff aus.' } : { at: 17, html: '<b>Zielen</b> Bring das Fadenkreuz auf die orange Vorhaltemarke. Das Ziel wandert, bis deine Granaten ankommen.' },
+      carrier ? { at: 17, html: t ? '<b>Staffeln</b> Über die Felder unten starten. In der Luft lenkst du durch Wischen, „Angriff“ löst den Angriff aus.' : '<b>Staffeln</b> Mit 1, 2 und 3 starten. In der Luft lenkst du mit der Maus, Feuern löst den Angriff aus.' } : { at: 17, html: '<b>Zielen</b> Bring das Fadenkreuz auf die orange Vorhaltemarke. Das Ziel wandert, bis deine Granaten ankommen.' },
       { at: 30, html: t ? '<b>Geschützansicht</b> Über das Fadenkreuz-Symbol, zoomen mit zwei Fingern.' : '<b>Geschützansicht</b> Rechtsklick oder Umschalt, Mausrad vergrößert.' },
       { at: 43, html: '<b>Munition</b> Panzergranaten gegen flache Breitseiten, Sprenggranaten gegen Bug, Aufbauten und Zerstörer.' },
-      { at: 56, html: '<b>Schadensabwehr</b> R löscht Brände und stoppt Wassereinbrüche. Danach dauert es, bis sie wieder bereit ist.' },
+      { at: 56, html: t ? '<b>Schadensabwehr</b> Der Schraubenschlüssel löscht Brände und stoppt Wassereinbrüche.' : '<b>Schadensabwehr</b> R löscht Brände und stoppt Wassereinbrüche. Danach dauert es, bis sie wieder bereit ist.' },
     ];
   }
-  private endBattle() { const b = this.battle; if (!b) return; this.controls.enabled = false; this.controls.touchFire = false; this.controls.touchRudder = 0; b.hud.dispose(); b.view.dispose(); this.renderer.camera.zoom = 1; this.battle = null; this.pauseEl?.remove(); this.pauseEl = null; }
+  private endBattle() { const b = this.battle; if (!b) return; this.controls.enabled = false; this.controls.resetTouch(); b.hud.dispose(); b.view.dispose(); this.renderer.camera.zoom = 1; this.battle = null; this.pauseEl?.remove(); this.pauseEl = null; }
   private home() { this.endBattle(); this.controls.releaseLock(); this.scene.enter(); this.showShip(); this.menu.show(true); this.audio.ambience(0, 0.2, 0, false, false); }
 
   private action(a: Action) {

@@ -13,13 +13,22 @@ export const KEY_HELP: [string, string][] = [
   ['F', 'Klassenfähigkeit'], ['R', 'Schadensabwehr'], ['V', 'Staffel zurückrufen'], ['M', 'Übersichtskarte mit Autopilot'], ['Tab', 'Gefechtstabelle'], ['G', 'Schiffshorn'], ['Esc', 'Pause'],
 ];
 
+export const TOUCH_HELP: [string, string][] = [
+  ['Wischen', 'Zielen: seitlich Vorhalt, vertikal Entfernung'], ['Regler unten links', 'Ruder, in der Luft Kurs der Staffel'], ['＋ / −', 'Fahrt stufenweise, in der Luft beschleunigt ＋'],
+  ['Feuer', 'Halten feuert, dabei ziehen zielt weiter'], ['Zwei Finger', 'Vergrößerung'], ['Waffenfelder', 'Munition, Torpedos, Staffeln, Fähigkeit, Schadensabwehr'],
+  ['Punktestand', 'Gefechtstabelle öffnen und schließen'], ['Minikarte', 'Übersichtskarte, Tippen setzt einen Kurs'],
+];
+
 /** Vereinheitlicht Tastatur, Maus, Gamepad und Touch zu Achsen und Aktionen. Kennt weder UI noch Simulation. */
 export class Controls {
   /** Aufgelaufene Blickbewegung in Pixeln seit dem letzten Abruf. */
   private dx = 0; private dy = 0; private wheel = 0;
   private keys = new Set<string>(); private mouseFire = false;
   private pad: boolean[] = []; private padStick = { rudder: 0, x: 0, y: 0, fire: false }; padActive = false;
-  touchRudder = 0; touchFire = false; readonly touch = matchMedia('(pointer: coarse)').matches;
+  touchRudder = 0; touchFire = false; touchBoost = false;
+  /** Folgt dem zuletzt benutzten Gerät: Finger blendet die Touch-Tasten ein, Maus wieder aus. */
+  touch = matchMedia('(pointer: coarse)').matches;
+  onTouchChange: () => void = () => {};
   /** Eingaben zählen nur im laufenden Gefecht. */
   enabled = false; locked = false; private lockFails = 0;
   private edge = { x: 0, y: 0 };
@@ -27,6 +36,11 @@ export class Controls {
   onLockLost: () => void = () => {};
 
   constructor(private surface: HTMLElement) {
+    addEventListener('pointerdown', (e) => {
+      const t = e.pointerType !== 'mouse'; if (t === this.touch) return;
+      this.touch = t; if (t) { this.locked = false; this.releaseLock(); } else this.resetTouch();
+      this.onTouchChange();
+    }, true);
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
       const a = KEYS[e.code];
@@ -63,15 +77,18 @@ export class Controls {
     if (this.touch || this.locked || this.lockFails >= 2) return;
     try { const p = this.surface.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => { this.lockFails++; }); } catch { this.lockFails = 2; }
   }
+  resetTouch() { this.touchRudder = 0; this.touchFire = this.touchBoost = false; }
+  /** Zielbewegung in Pixeln, etwa vom Feuerknopf, der sich beim Halten ziehen lässt. */
+  look(dx: number, dy: number) { this.dx += dx * 1.7; this.dy += dy * 1.7; }
   releaseLock() { this.edge.x = this.edge.y = 0; this.mouseFire = false; if (document.pointerLockElement) document.exitPointerLock(); }
 
   private bindTouchLook() {
     let id = -1, x = 0, y = 0, pinch = 0; const s = this.surface;
-    s.addEventListener('touchstart', (e) => { if (!this.enabled) return; e.preventDefault(); if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); const t = e.changedTouches[0]; id = t.identifier; x = t.clientX; y = t.clientY; }, { passive: false });
+    s.addEventListener('touchstart', (e) => { if (!this.enabled) return; e.preventDefault(); const own = Array.from(e.touches).filter((q) => q.target === s); if (own.length === 2) pinch = Math.hypot(own[0].clientX - own[1].clientX, own[0].clientY - own[1].clientY); const t = e.changedTouches[0]; id = t.identifier; x = t.clientX; y = t.clientY; }, { passive: false });
     s.addEventListener('touchmove', (e) => {
       if (!this.enabled) return; e.preventDefault(); const own = Array.from(e.touches).filter((t) => t.target === s);
-      if (own.length === 2) { const d = Math.hypot(own[0].clientX - own[1].clientX, own[0].clientY - own[1].clientY); if (Math.abs(d - pinch) > 26) { this.wheel += d > pinch ? -1 : 1; pinch = d; } return; }
-      for (const t of Array.from(e.changedTouches)) if (t.identifier === id) { this.dx += (t.clientX - x) * 1.7; this.dy += (t.clientY - y) * 1.7; x = t.clientX; y = t.clientY; }
+      if (own.length === 2) { const d = Math.hypot(own[0].clientX - own[1].clientX, own[0].clientY - own[1].clientY); if (Math.abs(d - pinch) > 44) { this.wheel += d > pinch ? -1 : 1; pinch = d; } return; }
+      for (const t of Array.from(e.changedTouches)) if (t.identifier === id) { this.look(t.clientX - x, t.clientY - y); x = t.clientX; y = t.clientY; }
     }, { passive: false });
   }
 
@@ -92,7 +109,7 @@ export class Controls {
     if (this.edge.x || this.edge.y) { this.dx += this.edge.x * 700 * dt; this.dy += this.edge.y * 700 * dt; }
     const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0), on = this.enabled;
     const key = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft');
-    const out = { dx: on ? this.dx : 0, dy: on ? this.dy : 0, wheel: on ? this.wheel : 0, rudder: on ? key || this.touchRudder || this.padStick.rudder : 0, fire: on && (this.mouseFire || this.keys.has('Space') || this.touchFire || this.padStick.fire), boost: this.keys.has('KeyW') || this.keys.has('ArrowUp') };
+    const out = { dx: on ? this.dx : 0, dy: on ? this.dy : 0, wheel: on ? this.wheel : 0, rudder: on ? key || this.touchRudder || this.padStick.rudder : 0, fire: on && (this.mouseFire || this.keys.has('Space') || this.touchFire || this.padStick.fire), boost: this.touchBoost || this.keys.has('KeyW') || this.keys.has('ArrowUp') };
     this.dx = this.dy = this.wheel = 0;
     return out;
   }

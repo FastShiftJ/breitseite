@@ -27,7 +27,7 @@ export class Hud {
   private base: HTMLCanvasElement; private full: HTMLElement; private fullCtx: CanvasRenderingContext2D; mapOpen = false; scoreOpen = false;
   private v = new THREE.Vector3(); private floats: Float[] = []; private hitFlash = 0; private hitHot = false; private slow = 0; private W = 0; private H = 0; private dpr = 1;
   private ribbonSum = new Map<string, { n: number; dmg: number; el: HTMLElement; t: number }>(); private hurt: { a: number; t: number }[] = []; private readyPrev = 0; private hint: HTMLElement; private hintUntil = 0;
-  onAction: (a: Action) => void = () => {}; onReady: () => void = () => {}; onTouch: (k: 'rudder' | 'fire', v: number) => void = () => {};
+  onAction: (a: Action) => void = () => {}; onReady: () => void = () => {}; onTouch: (k: 'rudder' | 'fire' | 'boost', v: number) => void = () => {}; onLook: (dx: number, dy: number) => void = () => {};
 
   constructor(parent: HTMLElement, private w: World, private pc: PlayerController, private rig: CameraRig, private view: (s: Ship) => ShipView | undefined, private touch: boolean) {
     const s = pc.ship, sp = s.spec, cvn = sp.squadrons.length > 0;
@@ -49,7 +49,7 @@ export class Hud {
       <div class="dead glass" data-dead hidden></div>
       <div class="fullmap" hidden><div class="glass"><header><b>Übersichtskarte</b><span>Tippen setzt einen Kurs, das Schiff fährt ihn selbst ab</span><button class="btn small" data-close>Schließen</button></header><canvas width="1200" height="1200"></canvas></div></div>
       <div class="table glass" data-table hidden></div>
-      ${touch ? `<div class="tpad"><button data-t="up" aria-label="Schneller">＋</button><button data-t="down" aria-label="Langsamer">－</button></div><div class="tsteer" data-steer><u></u></div><button class="tfire" data-fire>Feuer</button><div class="tutil"><button data-a="gunView" aria-label="Geschützansicht">${icon('scope')}</button><button data-a="camera" aria-label="Kamera">${icon('camera')}</button><button data-a="map" aria-label="Karte">${icon('map')}</button><button data-a="pause" aria-label="Pause">${icon('pause')}</button></div>` : ''}
+      ${touch ? `<div class="tpad"><button data-t="up" aria-label="Schneller">＋</button><button data-t="down" aria-label="Langsamer">－</button></div><div class="tsteer" data-steer><u></u></div><button class="tfire" data-fire>Feuer</button><div class="tutil"><button data-a="gunView" aria-label="Geschützansicht">${icon('scope')}</button><button data-a="camera" aria-label="Kamera">${icon('camera')}</button><button data-a="lock" aria-label="Ziel erfassen">${icon('lock')}</button><button data-a="recall" aria-label="Staffel zurückrufen" hidden>${icon('recon')}</button><button data-a="pause" aria-label="Pause">${icon('pause')}</button></div>` : ''}
     </div>`);
     parent.append(this.root);
     this.cv = $(this.root, '.marks'); this.g = this.cv.getContext('2d')!; this.mini = $<HTMLCanvasElement>(this.root, '.mini canvas').getContext('2d')!; this.sil = $<HTMLCanvasElement>(this.root, '.sil').getContext('2d')!; this.comp = $<HTMLCanvasElement>(this.root, '.compass').getContext('2d')!;
@@ -60,7 +60,7 @@ export class Hud {
     $(this.root, '.mini').addEventListener('click', () => this.onAction('map'));
     const fc = $<HTMLCanvasElement>(this.full, 'canvas');
     fc.addEventListener('click', (e) => { const r = fc.getBoundingClientRect(), S = w.map.size; if (!s.alive) return; s.cmd.waypoint = { x: ((e.clientX - r.left) / r.width) * 2 * S - S, z: ((e.clientY - r.top) / r.height) * 2 * S - S }; if (pc.step < 2) pc.step = 4; });
-    if (touch) this.bindTouch();
+    if (touch) { this.bindTouch(); $(this.root, '.score').addEventListener('click', () => this.onAction('score')); }
     this.resize(); addEventListener('resize', this.resize);
   }
   private resize = () => { this.dpr = Math.min(devicePixelRatio, 2); this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr; };
@@ -69,8 +69,12 @@ export class Hud {
     const mv = (e: PointerEvent) => { const r = st.getBoundingClientRect(), v = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1); kn.style.left = `${(v + 1) * 50}%`; this.onTouch('rudder', Math.abs(v) < 0.12 ? 0 : v); };
     st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); mv(e); }); st.addEventListener('pointermove', (e) => { if (st.hasPointerCapture(e.pointerId)) mv(e); });
     const up = () => { kn.style.left = '50%'; this.onTouch('rudder', 0); }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-    f.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onTouch('fire', 1); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) f.addEventListener(n, () => this.onTouch('fire', 0));
-    this.root.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onAction(b.dataset.t === 'up' ? 'throttleUp' : 'throttleDown'); }));
+    // Halten feuert, Ziehen richtet dabei weiter
+    let fx = 0, fy = 0;
+    f.addEventListener('pointerdown', (e) => { e.preventDefault(); f.setPointerCapture(e.pointerId); fx = e.clientX; fy = e.clientY; f.classList.add('on'); this.onTouch('fire', 1); });
+    f.addEventListener('pointermove', (e) => { if (!f.hasPointerCapture(e.pointerId)) return; this.onLook(e.clientX - fx, e.clientY - fy); fx = e.clientX; fy = e.clientY; });
+    for (const n of ['pointerup', 'pointercancel']) f.addEventListener(n, () => { f.classList.remove('on'); this.onTouch('fire', 0); });
+    this.root.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => { const up = b.dataset.t === 'up'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onAction(up ? 'throttleUp' : 'throttleDown'); if (up) this.onTouch('boost', 1); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { if (up) this.onTouch('boost', 0); }); });
   }
   dispose() { removeEventListener('resize', this.resize); this.root.remove(); }
 
@@ -177,7 +181,7 @@ export class Hud {
         const b = me.turretBearing(i), q = this.project(me.x + dirX(b) * pc.aim.range, 0, me.z + dirZ(b) * pc.aim.range); if (!q.ok || t.destroyed) return;
         const rdy = t.reload <= 0 && t.aligned; g.globalAlpha = t.disabled > 0 ? 0.35 : 1; g.lineWidth = 2; g.strokeStyle = rdy ? ACCENT : 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(q.x, y0, 14 + i * 3.4, -TAU / 4, -TAU / 4 + TAU * (1 - t.reload / m.reload)); g.stroke(); g.globalAlpha = 1;
       });
-      const a = pc.aim.range, tx = cx + 58, d = pc.lead ? a - pc.lead.dist : 0; g.textAlign = 'left'; font(15, 600); text(`${km(a)} km`, tx, y0 + 34, '#fff'); font(12);
+      const a = pc.aim.range, tx = this.touch && this.W < 641 ? 14 : cx + 58, d = pc.lead ? a - pc.lead.dist : 0; g.textAlign = 'left'; font(15, 600); text(`${km(a)} km`, tx, y0 + 34, '#fff'); font(12);
       if (pc.lead && pc.target) { text(`Flugzeit ${dec(pc.lead.time)} s`, tx, y0 + 50, 'rgba(255,255,255,.85)'); if (Math.abs(d) > 120) text(d > 0 ? `${num(d)} m zu weit` : `${num(-d)} m zu kurz`, tx, y0 + 65, ACCENT); else { const s = this.pc.drift.side; if (Math.abs(s) > 6 && !me.spec.windComputer) text(`Wind versetzt ${num(Math.abs(s))} m ${s > 0 ? 'rechts' : 'links'}`, tx, y0 + 65, 'rgba(255,255,255,.7)'); } }
       if (a >= pc.maxRange * 0.999) { font(12); text('Maximale Reichweite', tx, y0 + 80, 'rgba(255,255,255,.7)'); } g.textAlign = 'center';
     }
@@ -214,6 +218,7 @@ export class Hud {
     this.set('[data-s0]', num(m.score[me])); this.set('[data-s1]', num(m.score[1 - me])); this.set('[data-clock]', clock(w.duration - w.time));
     $(this.root, '[data-b0]').style.width = `${clamp((100 * m.score[me]) / tgt, 0, 100)}%`; $(this.root, '[data-b1]').style.width = `${clamp((100 * m.score[1 - me]) / tgt, 0, 100)}%`;
     const caps = conv ? '<span>angekommen · versenkt</span>' : m.points.map((p) => `<i class="${p.owner === -1 ? '' : p.owner === me ? 'ally' : 'foe'}${p.contested ? ' hot' : ''}">${p.id}</i>`).join(''); const cb = $(this.root, '[data-caps]'); if (cb.innerHTML !== caps) cb.innerHTML = caps;
+    if (this.touch) { const fly = !!this.pc.squad; this.set('[data-fire]', fly ? 'Angriff' : this.pc.weapon === 'torpedo' ? 'Torpedo' : 'Feuer'); $(this.root, '[data-a=recall]').hidden = !fly; $(this.root, '[data-a=lock]').hidden = $(this.root, '[data-a=camera]').hidden = $(this.root, '[data-a=gunView]').hidden = fly; }
     this.set('[data-hp]', this.touch ? num(s.hp) : `${num(s.hp)} / ${num(s.maxHp)}`); const bar = $(this.root, '[data-bar]'); bar.style.width = `${(100 * s.hp) / s.maxHp}%`; bar.classList.toggle('low', s.hp < s.maxHp * 0.3); $(this.root, '[data-heal]').style.width = `${Math.min(100, (100 * (s.hp + (sp.ability.type === 'repair' ? s.healable : 0))) / s.maxHp)}%`;
     this.set('[data-speed]', `${Math.round(Math.abs(s.speed) / BALANCE.movement.knotsToMs)} kn`); $(this.root, '[data-rud]').style.left = `${50 + s.rudder * 50}%`; $(this.root, '[data-rud]').classList.toggle('jam', s.rudderJam > 0);
     $(this.root, '[data-tele]').querySelectorAll('i').forEach((n, i) => n.classList.toggle('on', i === this.pc.step));

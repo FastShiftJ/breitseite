@@ -34,7 +34,9 @@ npm run dev
 | C, M, Tab | Kamera, Übersichtskarte mit Autopilot, Gefechtstabelle |
 | X, F, R, V | Ziel erfassen, Klassenfähigkeit, Schadensabwehr, Staffel zurückrufen |
 
-Gamepad und Touch funktionieren ebenfalls. Die Belegung steht im Spiel unter Einstellungen.
+Auf Handy und Tablet erscheinen Touch-Tasten, sobald ein Finger den Bildschirm berührt: Regler unten links für das Ruder, ＋ und − für die Fahrt, Wischen zum Zielen, Feuerknopf rechts (beim Halten ziehbar), zwei Finger zum Vergrößern. Mit der Maus verschwinden sie wieder.
+
+Gamepad funktioniert ebenfalls. Die Belegung steht im Spiel unter Einstellungen.
 
 ## Neues Schiff anlegen
 

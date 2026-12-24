@@ -3,7 +3,7 @@ import { CLASS_NAMES, FLAGS, MAPS, PAINTS, RESEARCH, SHIPS, buildSpec, getMap, g
 import type { MapConfig } from '../config/types';
 import { DEG } from '../core/math';
 import { fbm } from '../core/rng';
-import { KEY_HELP } from '../input/controls';
+import { KEY_HELP, TOUCH_HELP } from '../input/controls';
 import { LEAGUES, leagueOf, type ProfileStore, type Rewards } from '../progression/profile';
 import { drawFlag } from '../render/shipModel';
 import { QUALITY_NAMES } from '../render/renderer';
@@ -108,6 +108,7 @@ export class Menu {
     const s = this.p.data.settings, sw = (k: string, n: string, t: string, v: boolean) => `<label class="opt"><span><b>${n}</b><small>${t}</small></span><input type="checkbox" id="set-${k}" data-set="${k}" ${v ? 'checked' : ''}></label>`, rg = (k: string, n: string, v: number, a: number, b: number) => `<label class="opt"><span><b>${n}</b></span><input type="range" id="set-${k}" data-set="${k}" min="${a}" max="${b}" step="0.05" value="${v}"></label>`;
     return `<div class="settings"><section class="glass box"><h2>Grafik</h2><div class="opt"><span><b>Qualität</b><small>${['Für schwache Geräte: kein Schatten, wenig Partikel', 'Ausgewogen, für Tablets und ältere Laptops', 'Schatten, Leuchten, volle Wasserdetails', 'Höchste Auflösung und Partikeldichte'][s.quality]}</small></span><div class="seg">${QUALITY_NAMES.map((n, i) => `<button data-q="${i}" aria-pressed="${i === s.quality}">${n}</button>`).join('')}</div></div>${sw('adaptive', 'Dynamische Auflösung', 'Senkt die Auflösung, wenn die Bildrate fällt', s.adaptive)}${sw('shake', 'Kameraerschütterung', 'Salven und Treffer bewegen die Kamera', s.shake)}</section>
       <section class="glass box"><h2>Steuerung und Ton</h2>${rg('volume', 'Lautstärke', s.volume, 0, 1)}${rg('sensitivity', 'Empfindlichkeit', s.sensitivity, 0.3, 2.5)}${sw('rangeAssist', 'Entfernungshilfe', 'Stellt die Entfernung am erfassten Ziel nach, der seitliche Vorhalt bleibt dir überlassen', s.rangeAssist)}${sw('invertY', 'Vertikale umkehren', 'Maus nach oben verkürzt die Entfernung', s.invertY)}</section>
+      <section class="glass box keys"><h2>Touch</h2><dl>${TOUCH_HELP.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl></section>
       <section class="glass box keys"><h2>Tasten</h2><dl>${KEY_HELP.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl><p class="note">Gamepad: linker Stick Ruder, Steuerkreuz Fahrt, rechter Stick zielen, RT feuern, LT Geschützansicht, A Fähigkeit, B Schadensabwehr, X Waffe, Y Kamera.</p></section>${inGame ? '' : '<section class="glass box"><h2>Spielstand</h2><label class="opt"><span><b>Kapitänsname</b><small>Steht im Gefecht und in der Rangliste</small></span><input type="text" id="set-name" data-name maxlength="18" value="${esc(this.p.data.name)}"></label><div class="opt"><span><b>Zurücksetzen</b><small>Löscht Fortschritt, Module und Rang in diesem Browser</small></span><button class="btn small ghost" data-reset>Zurücksetzen</button></div></section>'}</div>`;
   }
 
