@@ -1,0 +1,42 @@
+{
+  "id": "saebel", "name": "Säbel", "class": "destroyer", "tier": 2, "playable": true, "unlockXp": 3500,
+  "description": "Großzerstörer mit sechs 128-mm-Rohren in Doppeltürmen und starker Flak. Der Geleitschutz schlechthin.",
+  "strengths": ["Beste Flak der Zerstörer", "Hohe Feuerrate", "Rauchwand"],
+  "weaknesses": ["Größer und auffälliger", "Kürzere Torpedoreichweite"],
+  "hull": { "length": 134, "beam": 13.6, "draft": 4.4, "freeboard": 4.4, "sheer": 3.4, "rake": 9, "stern": 0.7 },
+  "movement": { "maxSpeedKn": 37, "accelTime": 10, "turnRadius": 480, "rudderShift": 3.5 },
+  "durability": { "hp": 22500, "armor": { "bow": 16, "belt": 20, "stern": 16, "deck": 14, "turret": 20, "superstructure": 12 }, "torpedoProtection": 0 },
+  "concealment": 6400,
+  "main": {
+    "caliber": 128, "reload": 3.7, "range": 8300, "muzzleVelocity": 860, "turnRate": 18, "dispersion": [34, 44],
+    "ap": { "damage": 2600, "penetration": 160 },
+    "he": { "damage": 1600, "penetration": 25, "fireChance": 0.06 },
+    "turrets": [
+      { "at": [42, 0.5, 0], "barrels": 2, "facing": 0, "arc": 148 },
+      { "at": [31, 3, 0], "barrels": 2, "facing": 0, "arc": 150 },
+      { "at": [-42, 0.5, 0], "barrels": 2, "facing": 180, "arc": 150 }
+    ]
+  },
+  "secondary": null,
+  "torpedoes": { "speedKn": 64, "range": 5400, "damage": 14000, "reload": 78, "launchers": [
+    { "at": [-6, 0.8, 0], "tubes": 5, "side": 0 }, { "at": [-24, 0.8, 0], "tubes": 5, "side": 0 } ] },
+  "antiAir": { "range": 4000, "dps": 104 },
+  "squadrons": [],
+  "ability": { "type": "smoke", "duration": 18, "cooldown": 90, "power": 1 },
+  "superHitbox": { "from": -34, "to": 27, "height": 12, "width": 7 },
+  "structures": [
+    { "t": "block", "at": [24, 0, 0], "size": [24, 2.6, 9.6], "taper": 0.05 },
+    { "t": "block", "at": [20, 2.6, 0], "size": [11, 4.4, 7.6], "taper": 0.16 },
+    { "t": "director", "at": [20, 7.6, 0], "size": [2.6] },
+    { "t": "mast", "at": [12, 2.6, 0], "size": [23] },
+    { "t": "funnel", "at": [5, 0, 0], "size": [8, 10, 4.6] },
+    { "t": "funnel", "at": [-14, 0, 0], "size": [7, 9.4, 4.6] },
+    { "t": "block", "at": [-33, 0, 0], "size": [10, 3, 7.4], "taper": 0.08 },
+    { "t": "director", "at": [-33, 3.2, 0], "size": [2] },
+    { "t": "sec", "at": [-15, 0.3, 4.9], "size": [2], "mirror": true },
+    { "t": "aa", "at": [12, 0.2, 4.4], "size": [1.6], "mirror": true, "repeat": [3, -8] },
+    { "t": "aa", "at": [-32, 3, 2.8], "size": [1.5], "mirror": true },
+    { "t": "aa", "at": [-54, 0.2, 2.6], "size": [1.6], "mirror": true },
+    { "t": "boat", "at": [0, 0.6, 5], "size": [6], "mirror": true }
+  ]
+}

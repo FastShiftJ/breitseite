@@ -1,0 +1,36 @@
+{
+  "id": "kondor", "name": "Kondor", "class": "carrier", "tier": 2, "playable": true, "unlockXp": 5500,
+  "description": "Flottenträger mit großen Staffeln und gepanzertem Flugdeck. Prägt den Luftraum über der gesamten Karte.",
+  "strengths": ["Große Staffeln", "Gepanzertes Flugdeck", "Starke Flak"],
+  "weaknesses": ["Sehr auffällig", "Lange Startvorbereitung"],
+  "hull": { "length": 272, "beam": 33, "draft": 9, "freeboard": 10, "sheer": 3, "rake": 17, "stern": 0.62,
+    "flightDeck": { "height": 10, "width": 42, "length": 264 } },
+  "movement": { "maxSpeedKn": 32, "accelTime": 24, "turnRadius": 850, "rudderShift": 10 },
+  "durability": { "hp": 54000, "armor": { "bow": 30, "belt": 115, "stern": 30, "deck": 76, "turret": 30, "superstructure": 19 }, "torpedoProtection": 0.24 },
+  "concealment": 11600,
+  "main": null,
+  "secondary": { "caliber": 127, "range": 5200, "reload": 4.6, "damage": 740, "perSide": 8 },
+  "torpedoes": null,
+  "antiAir": { "range": 4000, "dps": 118 },
+  "squadrons": [
+    { "type": "recon", "planes": 4, "planeHp": 1250, "speed": 182, "fuel": 100, "prep": 34, "damage": 0, "penetration": 0, "ordnance": 0 },
+    { "type": "dive", "planes": 8, "planeHp": 1350, "speed": 156, "fuel": 105, "prep": 54, "damage": 9000, "penetration": 135, "ordnance": 1 },
+    { "type": "torpedo", "planes": 6, "planeHp": 1350, "speed": 146, "fuel": 110, "prep": 60, "damage": 9800, "penetration": 0, "ordnance": 1 }
+  ],
+  "ability": { "type": "fighters", "duration": 60, "cooldown": 80, "power": 1.25 },
+  "superHitbox": { "from": -122, "to": 122, "height": 10.5, "width": 31 },
+  "structures": [
+    { "t": "block", "at": [0, 0, 0], "size": [224, 9.2, 27], "taper": 0 },
+    { "t": "block", "at": [-6, 10.4, 18], "size": [46, 6, 6.6], "taper": 0.04 },
+    { "t": "block", "at": [8, 16.4, 18], "size": [16, 6.5, 6], "taper": 0.12 },
+    { "t": "tower", "at": [6, 22.9, 18], "size": [2.6, 5, 2], "taper": 0.2 },
+    { "t": "director", "at": [6, 28, 18], "size": [3.6] },
+    { "t": "funnel", "at": [-14, 15, 18.4], "size": [18, 10.5, 5.6] },
+    { "t": "mast", "at": [-1, 16, 18], "size": [25] },
+    { "t": "sec", "at": [30, 10.4, 18.4], "size": [3.2], "repeat": [2, 10] },
+    { "t": "sec", "at": [-40, 10.4, 18.4], "size": [3.2], "repeat": [2, -10] },
+    { "t": "aa", "at": [84, 8, 20], "size": [2.2], "mirror": true, "repeat": [5, -9] },
+    { "t": "aa", "at": [-52, 8, 20], "size": [2.2], "mirror": true, "repeat": [5, -9] },
+    { "t": "boat", "at": [-104, 4, 14.6], "size": [9], "mirror": true }
+  ]
+}

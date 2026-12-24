@@ -1,0 +1,47 @@
+{
+  "id": "nordlicht", "name": "Nordlicht", "class": "cruiser", "tier": 1, "playable": true, "unlockXp": 0,
+  "description": "Vielseitiger Schwerer Kreuzer mit acht 203-mm-Rohren, Torpedos und Horchgerät gegen Rauch und Torpedos.",
+  "strengths": ["Schnelle 203-mm-Salven", "Torpedos auf beiden Seiten", "Horchgerät enttarnt Gegner"],
+  "weaknesses": ["Verwundbare Zitadelle", "Flache Breitseite meiden"],
+  "hull": { "length": 206, "beam": 21.5, "draft": 7, "freeboard": 7, "sheer": 4, "rake": 13, "stern": 0.46 },
+  "movement": { "maxSpeedKn": 33, "accelTime": 17, "turnRadius": 610, "rudderShift": 6.2 },
+  "durability": { "hp": 40500, "armor": { "bow": 27, "belt": 95, "stern": 27, "deck": 40, "turret": 160, "superstructure": 16 }, "torpedoProtection": 0.1 },
+  "concealment": 8900,
+  "main": {
+    "caliber": 203, "reload": 10.5, "range": 9900, "muzzleVelocity": 900, "turnRate": 8.5, "dispersion": [46, 56],
+    "ap": { "damage": 5400, "penetration": 330 },
+    "he": { "damage": 2500, "penetration": 34, "fireChance": 0.13 },
+    "turrets": [
+      { "at": [68, 0.6, 0], "barrels": 2, "facing": 0, "arc": 145 },
+      { "at": [54, 3.4, 0], "barrels": 2, "facing": 0, "arc": 148 },
+      { "at": [-50, 3.4, 0], "barrels": 2, "facing": 180, "arc": 148 },
+      { "at": [-64, 0.6, 0], "barrels": 2, "facing": 180, "arc": 145 }
+    ]
+  },
+  "secondary": { "caliber": 105, "range": 4200, "reload": 4.5, "damage": 520, "perSide": 6 },
+  "torpedoes": { "speedKn": 62, "range": 5600, "damage": 12500, "reload": 68, "launchers": [
+    { "at": [-14, 0.4, 8.6], "tubes": 3, "side": 1 }, { "at": [-14, 0.4, -8.6], "tubes": 3, "side": -1 } ] },
+  "antiAir": { "range": 3600, "dps": 78 },
+  "squadrons": [],
+  "ability": { "type": "hydro", "duration": 40, "cooldown": 75, "power": 1 },
+  "superHitbox": { "from": -40, "to": 44, "height": 19, "width": 11 },
+  "structures": [
+    { "t": "block", "at": [2, 0, 0], "size": [88, 2.8, 14.5], "taper": 0.05 },
+    { "t": "block", "at": [54, 0, 0], "size": [11, 2.6, 9] },
+    { "t": "block", "at": [-50, 0, 0], "size": [11, 2.6, 9] },
+    { "t": "block", "at": [34, 2.8, 0], "size": [18, 5.4, 11], "taper": 0.12 },
+    { "t": "tower", "at": [32, 8.2, 0], "size": [3.8, 13, 4], "taper": 0.35 },
+    { "t": "director", "at": [32, 21.4, 0], "size": [3.8] },
+    { "t": "mast", "at": [26, 8, 0], "size": [26] },
+    { "t": "funnel", "at": [12, 2.8, 0], "size": [11, 15, 6.6] },
+    { "t": "block", "at": [-6, 2.8, 0], "size": [18, 5, 11], "taper": 0.06 },
+    { "t": "crane", "at": [2, 2.8, 5], "size": [12], "mirror": true },
+    { "t": "tower", "at": [-32, 2.8, 0], "size": [3.4, 10, 3], "taper": 0.3 },
+    { "t": "director", "at": [-32, 13, 0], "size": [3.4] },
+    { "t": "mast", "at": [-24, 2.8, 0], "size": [25] },
+    { "t": "sec", "at": [22, 0, 8.6], "size": [2.4], "mirror": true, "repeat": [3, -20] },
+    { "t": "aa", "at": [42, 2.8, 4.6], "size": [1.7], "mirror": true },
+    { "t": "aa", "at": [18, 2.8, 5.6], "size": [1.6], "mirror": true, "repeat": [3, -19] },
+    { "t": "boat", "at": [-6, 8, 3.4], "size": [7], "mirror": true }
+  ]
+}

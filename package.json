@@ -1,0 +1,25 @@
+{
+  "name": "breitseite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D-Seeschlacht im Browser: Einzelspieler gegen Bots",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "balance": "node scripts/balance.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

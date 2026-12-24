@@ -1,0 +1,26 @@
+{
+  "id": "offene-see", "name": "Offene See", "size": 7600, "props": "none", "swellDir": 40,
+  "description": "Kaum Deckung, freie Schusslinien. Entfernung, Vorhalt und Wetter entscheiden.",
+  "features": [
+    { "type": "reef", "x": -900, "z": 300, "rx": 520, "rz": 260, "rot": 35, "height": 1.6, "seed": 3, "rough": 0.6 },
+    { "type": "reef", "x": 2900, "z": -2100, "rx": 420, "rz": 260, "rot": 120, "height": 1.4, "seed": 9, "rough": 0.6 },
+    { "type": "island", "x": -3300, "z": 2300, "rx": 380, "rz": 260, "rot": 20, "height": 62, "seed": 14, "rough": 0.5 },
+    { "type": "island", "x": 3500, "z": 1500, "rx": 330, "rz": 240, "rot": 70, "height": 54, "seed": 21, "rough": 0.5 }
+  ],
+  "spawns": [ { "x": 0, "z": 6100, "heading": 0 }, { "x": 0, "z": -6100, "heading": 180 } ],
+  "capturePoints": [
+    { "id": "A", "x": -3500, "z": -300, "radius": 800 }, { "id": "B", "x": 300, "z": 0, "radius": 800 }, { "id": "C", "x": 3700, "z": 100, "radius": 800 } ],
+  "convoyRoute": [[-6000, 4600], [-2600, 3700], [300, 2500], [3000, 3100], [6300, 2200]],
+  "hours": [15.6, 19.0],
+  "weather": [
+    [ { "t": 0, "fog": 0.05, "rain": 0, "cloud": 0.35, "wind": 7, "windDir": 60, "sea": 0.35 },
+      { "t": 0.4, "fog": 0.1, "rain": 0, "cloud": 0.6, "wind": 12, "windDir": 80, "sea": 0.6 },
+      { "t": 0.55, "fog": 0.3, "rain": 0.8, "cloud": 0.95, "wind": 17, "windDir": 100, "sea": 0.95 },
+      { "t": 0.75, "fog": 0.15, "rain": 0.2, "cloud": 0.7, "wind": 13, "windDir": 120, "sea": 0.8 },
+      { "t": 1, "fog": 0.05, "rain": 0, "cloud": 0.4, "wind": 9, "windDir": 130, "sea": 0.55 } ],
+    [ { "t": 0, "fog": 0.45, "rain": 0, "cloud": 0.7, "wind": 4, "windDir": 200, "sea": 0.25 },
+      { "t": 0.35, "fog": 0.2, "rain": 0, "cloud": 0.5, "wind": 7, "windDir": 220, "sea": 0.4 },
+      { "t": 0.7, "fog": 0.03, "rain": 0, "cloud": 0.25, "wind": 10, "windDir": 240, "sea": 0.5 },
+      { "t": 1, "fog": 0.05, "rain": 0, "cloud": 0.35, "wind": 8, "windDir": 250, "sea": 0.45 } ]
+  ]
+}

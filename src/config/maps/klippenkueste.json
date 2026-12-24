@@ -1,0 +1,32 @@
+{
+  "id": "klippenkueste", "name": "Klippenküste", "size": 6900, "props": "coast", "swellDir": 300,
+  "description": "Eine Inselkette teilt das Gebiet. Hinter Klippen lauern Zerstörer, Riffe sperren Abkürzungen.",
+  "features": [
+    { "type": "island", "x": -2700, "z": -500, "rx": 820, "rz": 480, "rot": 65, "height": 190, "seed": 5, "rough": 0.55 },
+    { "type": "island", "x": -1050, "z": 950, "rx": 480, "rz": 330, "rot": 20, "height": 120, "seed": 8, "rough": 0.55 },
+    { "type": "island", "x": 950, "z": -1000, "rx": 520, "rz": 350, "rot": 35, "height": 135, "seed": 12, "rough": 0.5 },
+    { "type": "island", "x": 2800, "z": 600, "rx": 860, "rz": 470, "rot": 110, "height": 205, "seed": 17, "rough": 0.55 },
+    { "type": "island", "x": 4700, "z": -2100, "rx": 430, "rz": 330, "rot": 10, "height": 90, "seed": 23, "rough": 0.5 },
+    { "type": "island", "x": -4700, "z": 2200, "rx": 430, "rz": 330, "rot": 40, "height": 95, "seed": 29, "rough": 0.5 },
+    { "type": "island", "x": -5100, "z": -2700, "rx": 380, "rz": 240, "rot": 150, "height": 70, "seed": 33, "rough": 0.5 },
+    { "type": "island", "x": 5000, "z": 2900, "rx": 400, "rz": 250, "rot": 60, "height": 75, "seed": 37, "rough": 0.5 },
+    { "type": "island", "x": -7600, "z": 0, "rx": 1100, "rz": 5200, "rot": 0, "height": 260, "seed": 41, "rough": 0.35 },
+    { "type": "reef", "x": 150, "z": 350, "rx": 330, "rz": 170, "rot": 130, "height": 1.8, "seed": 44, "rough": 0.7 },
+    { "type": "reef", "x": -650, "z": -2500, "rx": 380, "rz": 200, "rot": 20, "height": 1.6, "seed": 47, "rough": 0.7 },
+    { "type": "reef", "x": 900, "z": 2700, "rx": 380, "rz": 200, "rot": 160, "height": 1.6, "seed": 51, "rough": 0.7 }
+  ],
+  "spawns": [ { "x": 200, "z": 5500, "heading": 0 }, { "x": -200, "z": -5500, "heading": 180 } ],
+  "capturePoints": [
+    { "id": "A", "x": -4000, "z": 550, "radius": 680 }, { "id": "B", "x": 100, "z": -250, "radius": 700 }, { "id": "C", "x": 4250, "z": 150, "radius": 680 } ],
+  "convoyRoute": [[-4900, 5300], [-2500, 3600], [700, 3700], [3600, 3000], [6300, 3700]],
+  "hours": [16.6, 19.3],
+  "weather": [
+    [ { "t": 0, "fog": 0.12, "rain": 0, "cloud": 0.3, "wind": 6, "windDir": 290, "sea": 0.3 },
+      { "t": 0.45, "fog": 0.08, "rain": 0, "cloud": 0.45, "wind": 9, "windDir": 300, "sea": 0.4 },
+      { "t": 0.7, "fog": 0.55, "rain": 0.25, "cloud": 0.85, "wind": 5, "windDir": 320, "sea": 0.35 },
+      { "t": 1, "fog": 0.35, "rain": 0, "cloud": 0.6, "wind": 4, "windDir": 330, "sea": 0.25 } ],
+    [ { "t": 0, "fog": 0.2, "rain": 0.6, "cloud": 0.9, "wind": 13, "windDir": 250, "sea": 0.6 },
+      { "t": 0.4, "fog": 0.1, "rain": 0.1, "cloud": 0.65, "wind": 10, "windDir": 270, "sea": 0.5 },
+      { "t": 1, "fog": 0.06, "rain": 0, "cloud": 0.3, "wind": 7, "windDir": 280, "sea": 0.35 } ]
+  ]
+}

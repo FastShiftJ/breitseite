@@ -1,0 +1,49 @@
+{
+  "id": "hohenfels", "name": "Hohenfels", "class": "battleship", "tier": 1, "playable": true, "unlockXp": 0,
+  "description": "Schwer gepanzertes Schlachtschiff mit vier Zwillingstürmen. Langsam im Ruder, vernichtend in jeder Salve.",
+  "strengths": ["Dicker Gürtelpanzer", "Schwere 381-mm-Salven", "Reparaturtrupp"],
+  "weaknesses": ["Lange Nachladezeit", "Träge Wendung", "Weithin sichtbar"],
+  "hull": { "length": 248, "beam": 36, "draft": 9.5, "freeboard": 8, "sheer": 4, "rake": 14, "stern": 0.42 },
+  "movement": { "maxSpeedKn": 29, "accelTime": 26, "turnRadius": 760, "rudderShift": 9.5 },
+  "durability": { "hp": 62000, "armor": { "bow": 60, "belt": 320, "stern": 70, "deck": 105, "turret": 350, "superstructure": 25 }, "torpedoProtection": 0.32 },
+  "concealment": 11200,
+  "main": {
+    "caliber": 381, "reload": 21, "range": 11800, "muzzleVelocity": 820, "turnRate": 5, "dispersion": [62, 74],
+    "ap": { "damage": 10800, "penetration": 610 },
+    "he": { "damage": 4900, "penetration": 64, "fireChance": 0.3 },
+    "turrets": [
+      { "at": [82, 0.8, 0], "barrels": 2, "facing": 0, "arc": 142 },
+      { "at": [61, 4.6, 0], "barrels": 2, "facing": 0, "arc": 145 },
+      { "at": [-58, 4.6, 0], "barrels": 2, "facing": 180, "arc": 145 },
+      { "at": [-79, 0.8, 0], "barrels": 2, "facing": 180, "arc": 142 }
+    ]
+  },
+  "secondary": { "caliber": 150, "range": 5200, "reload": 7, "damage": 1100, "perSide": 6 },
+  "torpedoes": null,
+  "antiAir": { "range": 3200, "dps": 62 },
+  "squadrons": [],
+  "ability": { "type": "repair", "duration": 24, "cooldown": 80, "power": 0.16 },
+  "superHitbox": { "from": -44, "to": 46, "height": 24, "width": 17 },
+  "structures": [
+    { "t": "block", "at": [1, 0, 0], "size": [98, 3.4, 25], "taper": 0.05 },
+    { "t": "block", "at": [61, 0, 0], "size": [15, 3.6, 14] },
+    { "t": "block", "at": [-58, 0, 0], "size": [15, 3.6, 14] },
+    { "t": "block", "at": [0, 3.4, 0], "size": [76, 3.2, 17], "taper": 0.08 },
+    { "t": "block", "at": [33, 6.6, 0], "size": [20, 4, 14], "taper": 0.1 },
+    { "t": "tower", "at": [32, 10.6, 0], "size": [5.6, 21, 5], "taper": 0.35 },
+    { "t": "director", "at": [32, 32, 0], "size": [5.4] },
+    { "t": "mast", "at": [24, 10, 0], "size": [32] },
+    { "t": "funnel", "at": [6, 6.6, 0], "size": [15, 17, 9] },
+    { "t": "block", "at": [-14, 6.6, 0], "size": [16, 2.6, 13], "taper": 0.1 },
+    { "t": "crane", "at": [-8, 6.6, 8], "size": [15], "mirror": true },
+    { "t": "tower", "at": [-32, 6.6, 0], "size": [4.4, 13, 3], "taper": 0.3 },
+    { "t": "director", "at": [-32, 20, 0], "size": [4.6] },
+    { "t": "mast", "at": [-25, 6, 0], "size": [28] },
+    { "t": "sec", "at": [24, 3.4, 11.2], "size": [3.4], "mirror": true, "repeat": [3, -18] },
+    { "t": "aa", "at": [40, 3.4, 9], "size": [2], "mirror": true },
+    { "t": "aa", "at": [15, 6.6, 7.4], "size": [2], "mirror": true, "repeat": [4, -10] },
+    { "t": "aa", "at": [-41, 3.4, 8], "size": [2], "mirror": true },
+    { "t": "boat", "at": [-20, 9.2, 5], "size": [9], "mirror": true },
+    { "t": "director", "at": [20, 6.6, 8.2], "size": [2.4], "mirror": true }
+  ]
+}

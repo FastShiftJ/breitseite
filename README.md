@@ -1,1 +1,46 @@
-# breitseite
+# Breitseite
+
+3D-Seeschlacht für den Browser: ein Schiff pro Gefecht, Bots auf beiden Seiten, Einzelspieler. Three.js, TypeScript, Vite.
+
+## Starten
+
+```bash
+npm install
+npm run dev
+```
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm run build` | Typprüfung und Produktions-Build. Ergebnis ist eine einzige Datei: `dist/index.html` |
+| `npm test` | Simulationstests (Ballistik, Panzerung, Karten, Fortschritt, ganze Gefechte, Determinismus) |
+| `npm run balance` | Bots fahren auf allen Karten gegeneinander, Ausgabe je Schiff. `SEEDS=7 MODES=convoy npm run balance` grenzt ein |
+
+## Inhalt
+
+- **Schiffe:** 8 fahrbare in 4 Klassen (Schlachtschiff, Kreuzer, Zerstörer, Flugzeugträger), dazu Frachter
+- **Modi:** Teamgefecht, Eroberung, Geleitschutz, Duell
+- **Karten:** Offene See, Klippenküste, Hafen Sankt Elm, jeweils mit Wetterverlauf und fortschreitender Tageszeit
+- **Fortschritt:** 12 Module je Schiff, 6 Ligen, 8 Anstriche, 6 Flaggen, gespeichert im Browser
+
+## Steuerung
+
+| Eingabe | Wirkung |
+| --- | --- |
+| W / S, A / D | Maschinentelegraf, Ruder |
+| Maus | Zielen: seitlich Vorhalt, vertikal Entfernung |
+| Linksklick, Leertaste | Feuern, Torpedos, Angriff der Staffel |
+| Rechtsklick, Umschalt | Geschützansicht, Mausrad vergrößert |
+| 1 / 2 / 3 | Panzergranate, Sprenggranate, Torpedo (Träger: Staffel starten) |
+| C, M, Tab | Kamera, Übersichtskarte mit Autopilot, Gefechtstabelle |
+| X, F, R, V | Ziel erfassen, Klassenfähigkeit, Schadensabwehr, Staffel zurückrufen |
+
+Gamepad und Touch funktionieren ebenfalls. Die Belegung steht im Spiel unter Einstellungen.
+
+## Neues Schiff anlegen
+
+Eine JSON-Datei in `src/config/ships/` ablegen, am einfachsten als Kopie eines vorhandenen Schiffs. Rumpf, Aufbauten, Panzerung, Waffen und 3D-Modell entstehen daraus, Code muss nicht geändert werden. Die Felder beschreibt `src/config/types.ts`.
+
+## Weiterlesen
+
+- [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md): Module, Datenfluss, Physik-Entscheidung, Weg zum Mehrspieler
+- [docs/BALANCING.md](docs/BALANCING.md): Stellschrauben und gemessene Werte

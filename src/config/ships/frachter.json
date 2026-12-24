@@ -1,0 +1,27 @@
+{
+  "id": "frachter", "name": "Frachter", "class": "freighter", "tier": 0, "playable": false, "unlockXp": 0,
+  "description": "Unbewaffneter Handelsdampfer im Geleitzug.",
+  "strengths": [], "weaknesses": [],
+  "hull": { "length": 142, "beam": 19, "draft": 7, "freeboard": 5.5, "sheer": 4, "rake": 6, "stern": 0.6 },
+  "movement": { "maxSpeedKn": 14.5, "accelTime": 24, "turnRadius": 520, "rudderShift": 8 },
+  "durability": { "hp": 60000, "armor": { "bow": 12, "belt": 14, "stern": 12, "deck": 10, "turret": 10, "superstructure": 8 }, "torpedoProtection": 0 },
+  "concealment": 9000,
+  "main": null, "secondary": null, "torpedoes": null,
+  "antiAir": { "range": 2200, "dps": 22 },
+  "squadrons": [],
+  "ability": { "type": "repair", "duration": 20, "cooldown": 90, "power": 0.1 },
+  "superHitbox": { "from": -14, "to": 14, "height": 14, "width": 13 },
+  "structures": [
+    { "t": "block", "at": [0, 0, 0], "size": [26, 5, 15], "taper": 0.02 },
+    { "t": "block", "at": [3, 5, 0], "size": [16, 4.4, 13], "taper": 0.06 },
+    { "t": "block", "at": [8, 9.4, 0], "size": [6, 3, 12], "taper": 0.08 },
+    { "t": "funnel", "at": [-4, 9.4, 0], "size": [5, 9, 4.4] },
+    { "t": "cargo", "at": [44, 0, 0], "size": [15, 3.4, 11], "repeat": [2, -18] },
+    { "t": "cargo", "at": [-26, 0, 0], "size": [15, 3.4, 11], "repeat": [2, -18] },
+    { "t": "mast", "at": [35, 0, 0], "size": [19] },
+    { "t": "mast", "at": [-35, 0, 0], "size": [19] },
+    { "t": "block", "at": [-61, 0, 0], "size": [8, 2.8, 9] },
+    { "t": "aa", "at": [-61, 2.8, 0], "size": [1.6] },
+    { "t": "boat", "at": [-8, 5.4, 6], "size": [6], "mirror": true }
+  ]
+}

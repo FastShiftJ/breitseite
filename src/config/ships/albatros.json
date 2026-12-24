@@ -1,0 +1,35 @@
+{
+  "id": "albatros", "name": "Albatros", "class": "carrier", "tier": 1, "playable": true, "unlockXp": 0,
+  "description": "Flugzeugträger mit Aufklärern, Sturzbombern und Torpedobombern. Kämpft weit hinter der Linie.",
+  "strengths": ["Angriff über jede Entfernung", "Aufklärung fürs Team", "Jagdschutz"],
+  "weaknesses": ["Im Nahkampf wehrlos", "Großes Ziel", "Verluste schwächen die Staffeln"],
+  "hull": { "length": 252, "beam": 30, "draft": 8.6, "freeboard": 9, "sheer": 3, "rake": 15, "stern": 0.6,
+    "flightDeck": { "height": 9.5, "width": 36, "length": 244 } },
+  "movement": { "maxSpeedKn": 32, "accelTime": 22, "turnRadius": 790, "rudderShift": 9 },
+  "durability": { "hp": 46000, "armor": { "bow": 25, "belt": 100, "stern": 25, "deck": 50, "turret": 30, "superstructure": 16 }, "torpedoProtection": 0.18 },
+  "concealment": 10600,
+  "main": null,
+  "secondary": { "caliber": 127, "range": 5000, "reload": 5, "damage": 700, "perSide": 6 },
+  "torpedoes": null,
+  "antiAir": { "range": 3800, "dps": 96 },
+  "squadrons": [
+    { "type": "recon", "planes": 3, "planeHp": 1100, "speed": 172, "fuel": 95, "prep": 34, "damage": 0, "penetration": 0, "ordnance": 0 },
+    { "type": "dive", "planes": 6, "planeHp": 1250, "speed": 150, "fuel": 100, "prep": 48, "damage": 9800, "penetration": 125, "ordnance": 1 },
+    { "type": "torpedo", "planes": 5, "planeHp": 1250, "speed": 140, "fuel": 105, "prep": 54, "damage": 10200, "penetration": 0, "ordnance": 1 }
+  ],
+  "ability": { "type": "fighters", "duration": 55, "cooldown": 80, "power": 1 },
+  "superHitbox": { "from": -112, "to": 112, "height": 10, "width": 28 },
+  "structures": [
+    { "t": "block", "at": [0, 0, 0], "size": [204, 8.6, 24], "taper": 0 },
+    { "t": "block", "at": [14, 10, 15], "size": [38, 5.5, 6], "taper": 0.05 },
+    { "t": "block", "at": [23, 15.5, 15], "size": [15, 5.5, 5.6], "taper": 0.12 },
+    { "t": "director", "at": [23, 21, 15], "size": [3.4] },
+    { "t": "funnel", "at": [7, 14, 15.4], "size": [12, 10, 5] },
+    { "t": "mast", "at": [16, 15, 15], "size": [22] },
+    { "t": "sec", "at": [38, 10, 15.4], "size": [3], "repeat": [2, -52] },
+    { "t": "sec", "at": [80, 5, 15.4], "size": [2.8], "mirror": true, "repeat": [2, -160] },
+    { "t": "aa", "at": [66, 7.6, 17], "size": [2], "mirror": true, "repeat": [4, -8] },
+    { "t": "aa", "at": [-30, 7.6, 17], "size": [2], "mirror": true, "repeat": [4, -8] },
+    { "t": "boat", "at": [-94, 4, 13.4], "size": [8], "mirror": true }
+  ]
+}

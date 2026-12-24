@@ -1,0 +1,34 @@
+{
+  "id": "hafen-sankt-elm", "name": "Hafen Sankt Elm", "size": 5600, "props": "harbor", "swellDir": 180,
+  "description": "Molen, Kais und enge Durchfahrten. Kurze Distanzen, wo Panzerwinkel und Torpedos zählen.",
+  "features": [
+    { "type": "island", "x": 6300, "z": 0, "rx": 1500, "rz": 6500, "rot": 0, "height": 150, "seed": 61, "rough": 0.22 },
+    { "type": "island", "x": -6300, "z": -700, "rx": 1450, "rz": 6500, "rot": 0, "height": 180, "seed": 67, "rough": 0.22 },
+    { "type": "island", "x": -250, "z": 250, "rx": 560, "rz": 330, "rot": 75, "height": 70, "seed": 71, "rough": 0.35 },
+    { "type": "quay", "x": 4550, "z": -900, "w": 900, "d": 1900, "rot": 0, "height": 6 },
+    { "type": "quay", "x": 3850, "z": -1350, "w": 700, "d": 190, "rot": 0, "height": 6 },
+    { "type": "quay", "x": 3850, "z": -450, "w": 700, "d": 190, "rot": 0, "height": 6 },
+    { "type": "quay", "x": -4550, "z": 900, "w": 900, "d": 1900, "rot": 0, "height": 6 },
+    { "type": "quay", "x": -3850, "z": 1350, "w": 700, "d": 190, "rot": 0, "height": 6 },
+    { "type": "quay", "x": -3850, "z": 450, "w": 700, "d": 190, "rot": 0, "height": 6 },
+    { "type": "mole", "x1": -4900, "z1": 2500, "x2": -1350, "z2": 2050, "width": 70, "height": 7 },
+    { "type": "mole", "x1": 4900, "z1": 2300, "x2": 1500, "z2": 2150, "width": 70, "height": 7 },
+    { "type": "mole", "x1": -4900, "z1": -2300, "x2": -1500, "z2": -2150, "width": 70, "height": 7 },
+    { "type": "mole", "x1": 4900, "z1": -2500, "x2": 1350, "z2": -2050, "width": 70, "height": 7 },
+    { "type": "reef", "x": 1900, "z": 900, "rx": 260, "rz": 160, "rot": 30, "height": 1.5, "seed": 77, "rough": 0.6 },
+    { "type": "reef", "x": -1900, "z": -900, "rx": 260, "rz": 160, "rot": 30, "height": 1.5, "seed": 79, "rough": 0.6 }
+  ],
+  "spawns": [ { "x": 0, "z": 4900, "heading": 0 }, { "x": 0, "z": -4900, "heading": 180 } ],
+  "capturePoints": [
+    { "id": "A", "x": -2500, "z": 900, "radius": 560 }, { "id": "B", "x": 900, "z": -100, "radius": 560 }, { "id": "C", "x": 2600, "z": -950, "radius": 560 } ],
+  "convoyRoute": [[-3300, 4300], [-300, 3500], [250, 1900], [1500, 1550], [2700, 1200]],
+  "hours": [17.2, 19.4],
+  "weather": [
+    [ { "t": 0, "fog": 0.18, "rain": 0, "cloud": 0.35, "wind": 4, "windDir": 180, "sea": 0.12 },
+      { "t": 0.5, "fog": 0.12, "rain": 0, "cloud": 0.5, "wind": 6, "windDir": 200, "sea": 0.18 },
+      { "t": 1, "fog": 0.4, "rain": 0.15, "cloud": 0.75, "wind": 4, "windDir": 220, "sea": 0.15 } ],
+    [ { "t": 0, "fog": 0.6, "rain": 0, "cloud": 0.8, "wind": 2, "windDir": 90, "sea": 0.08 },
+      { "t": 0.4, "fog": 0.3, "rain": 0.5, "cloud": 0.85, "wind": 7, "windDir": 110, "sea": 0.2 },
+      { "t": 1, "fog": 0.12, "rain": 0, "cloud": 0.4, "wind": 5, "windDir": 130, "sea": 0.15 } ]
+  ]
+}

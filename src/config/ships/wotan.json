@@ -1,0 +1,45 @@
+{
+  "id": "wotan", "name": "Wotan", "class": "cruiser", "tier": 2, "playable": true, "unlockXp": 4500,
+  "description": "Großer Kreuzer mit sechs 305-mm-Rohren. Jagt andere Kreuzer und zwingt selbst Schlachtschiffe zum Abdrehen.",
+  "strengths": ["305-mm-Geschütze auf Kreuzerrumpf", "Hohe Fahrt", "Torpedos"],
+  "weaknesses": ["Nur sechs Rohre", "Panzerung hält Schlachtschiffen nicht stand"],
+  "hull": { "length": 228, "beam": 27, "draft": 8, "freeboard": 7.6, "sheer": 4.4, "rake": 16, "stern": 0.4 },
+  "movement": { "maxSpeedKn": 34, "accelTime": 21, "turnRadius": 700, "rudderShift": 7.6 },
+  "durability": { "hp": 51000, "armor": { "bow": 32, "belt": 190, "stern": 32, "deck": 70, "turret": 240, "superstructure": 20 }, "torpedoProtection": 0.2 },
+  "concealment": 9900,
+  "main": {
+    "caliber": 305, "reload": 14, "range": 10900, "muzzleVelocity": 865, "turnRate": 6.6, "dispersion": [48, 60],
+    "ap": { "damage": 8700, "penetration": 470 },
+    "he": { "damage": 3900, "penetration": 51, "fireChance": 0.24 },
+    "turrets": [
+      { "at": [68, 0.7, 0], "barrels": 2, "facing": 0, "arc": 145 },
+      { "at": [50, 4, 0], "barrels": 2, "facing": 0, "arc": 148 },
+      { "at": [-62, 0.7, 0], "barrels": 2, "facing": 180, "arc": 146 }
+    ]
+  },
+  "secondary": { "caliber": 128, "range": 4800, "reload": 5, "damage": 700, "perSide": 5 },
+  "torpedoes": { "speedKn": 62, "range": 5600, "damage": 12500, "reload": 74, "launchers": [
+    { "at": [-34, 0.4, 10.4], "tubes": 4, "side": 1 }, { "at": [-34, 0.4, -10.4], "tubes": 4, "side": -1 } ] },
+  "antiAir": { "range": 3500, "dps": 74 },
+  "squadrons": [],
+  "ability": { "type": "hydro", "duration": 36, "cooldown": 80, "power": 1 },
+  "superHitbox": { "from": -46, "to": 40, "height": 21, "width": 13 },
+  "structures": [
+    { "t": "block", "at": [-3, 0, 0], "size": [88, 3, 17], "taper": 0.05 },
+    { "t": "block", "at": [50, 0, 0], "size": [14, 3.2, 11] },
+    { "t": "block", "at": [28, 3, 0], "size": [22, 5.6, 13], "taper": 0.14 },
+    { "t": "tower", "at": [26, 8.6, 0], "size": [4.8, 16, 5], "taper": 0.4 },
+    { "t": "director", "at": [26, 25, 0], "size": [4.6] },
+    { "t": "mast", "at": [18, 8, 0], "size": [31] },
+    { "t": "funnel", "at": [4, 3, 0], "size": [16, 16, 7.6] },
+    { "t": "block", "at": [-17, 3, 0], "size": [16, 3.4, 12], "taper": 0.08 },
+    { "t": "tower", "at": [-38, 3, 0], "size": [4, 12, 3], "taper": 0.3 },
+    { "t": "director", "at": [-38, 15.2, 0], "size": [4] },
+    { "t": "mast", "at": [-30, 3, 0], "size": [28] },
+    { "t": "sec", "at": [18, 0, 10.6], "size": [2.8], "mirror": true, "repeat": [3, -17] },
+    { "t": "aa", "at": [36, 3, 5.6], "size": [1.9], "mirror": true },
+    { "t": "aa", "at": [10, 3, 7], "size": [1.8], "mirror": true, "repeat": [4, -12] },
+    { "t": "crane", "at": [-12, 6.4, 4], "size": [12], "mirror": true },
+    { "t": "boat", "at": [-20, 6.6, 3.8], "size": [8], "mirror": true }
+  ]
+}
