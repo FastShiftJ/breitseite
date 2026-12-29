@@ -37,10 +37,12 @@ export function drawMap(x: CanvasRenderingContext2D, size: number, w: World, bas
     if (me.cmd.waypoint) { x.strokeStyle = ACCENT; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(P(me.x), P(me.z)); for (const [a2, b2] of me.path) x.lineTo(P(a2), P(b2)); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(P(me.cmd.waypoint.x), P(me.cmd.waypoint.z), 5 * u, 0, TAU); x.stroke(); }
   }
   for (const t of w.torpedoes) if (t.owner.team === team || t.spotted) { x.fillStyle = t.owner.team === team ? 'rgba(143,214,242,.8)' : ACCENT; x.fillRect(P(t.x) - 1.2 * u, P(t.z) - 1.2 * u, 2.4 * u, 2.4 * u); }
+  for (const m of w.mines) if (m.age >= 0 && (m.owner.team === team || m.spotted)) { x.fillStyle = m.owner.team === team ? ALLY : ACCENT; x.beginPath(); x.arc(P(m.x), P(m.z), 1.8 * u, 0, TAU); x.fill(); }
+  for (const q of w.strikes) { const c = q.owner.team === team ? ALLY : ACCENT, r = Math.max(q.r * k, 7 * u); x.strokeStyle = x.fillStyle = c; x.lineWidth = 2; x.globalAlpha = 0.3; x.beginPath(); x.arc(P(q.x), P(q.z), r, 0, TAU); x.fill(); x.globalAlpha = 1; x.stroke(); }
   const ship = (s: Ship, px: number, pz: number, col: string, a: number, sc: number) => { x.save(); x.globalAlpha = a; x.translate(px, pz); x.rotate(s.heading); x.scale(sc, sc); x.translate(-12, -12); x.fillStyle = col; x.fill(glyphPath(s.spec.class), 'evenodd'); x.restore(); };
   for (const s of w.ships) {
     if (!s.alive || s === me) continue;
-    if (s.visible[team]) { ship(s, P(s.x), P(s.z), s.team === team ? ALLY : FOE, 1, 0.62 * u); if (full) { x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 15px system-ui'; x.textAlign = 'center'; x.fillText(s.name, P(s.x), P(s.z) + 27); } }
+    if (s.visible[team]) { ship(s, P(s.x), P(s.z), s.team === team ? ALLY : FOE, 1, (s.spec.boss ? 1.15 : 0.62) * u); if (full) { x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 15px system-ui'; x.textAlign = 'center'; x.fillText(s.name, P(s.x), P(s.z) + 27); } }
     else { const l = s.lastSeen[team]; if (l && w.time - l.t < 60) ship(s, P(l.x), P(l.z), FOE, 0.35 * (1 - (w.time - l.t) / 60) + 0.1, 0.55 * u); }
   }
   for (const q of w.squadrons) { const c = q.owner.team === team ? ALLY : FOE; x.save(); x.translate(P(q.x), P(q.z)); x.rotate(q.heading); x.fillStyle = c; x.beginPath(); x.moveTo(0, -5 * u); x.lineTo(4 * u, 4 * u); x.lineTo(0, 2 * u); x.lineTo(-4 * u, 4 * u); x.fill(); x.restore(); }

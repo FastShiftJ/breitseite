@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DEG, clamp, lerp, smooth } from '../core/math';
 import { G, NOISE_GLSL, SKY_GLSL, SKY_UNIFORMS, pick } from './shared';
 
-export interface Atmosphere { hour: number; cloud: number; fog: number; rain: number; night: number; visibility: number; sea: number; windX: number; windZ: number }
+export interface Atmosphere { hour: number; cloud: number; fog: number; rain: number; night: number; visibility: number; sea: number; windX: number; windZ: number; /** Aufhellung durch einen Blitz, 0..1. */ flash?: number }
 
 interface Pal { el: number; zenith: string; horizon: string; glow: string; sun: string; sunI: number; hemi: number; ground: string }
 /** Farbstimmung nach Sonnenhöhe in Grad. */
@@ -86,6 +86,12 @@ export class Environment {
     this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(G.uSunDir.value, 700);
     this.hemi.color.copy(G.uZenith.value).lerp(G.uHorizon.value, 0.55); this.hemi.groundColor.set(p.ground).lerp(this.c1.set(q.ground), t);
     this.hemi.intensity = lerp(p.hemi, q.hemi, t) * 1.7;
+    const gloom = smooth(0.95, 1.5, a.sea);
+    if (gloom) {
+      const k = 1 - gloom * 0.5; this.c1.setRGB(0.80, 0.98, 1.06); G.uHorizon.value.multiplyScalar(k).multiply(this.c1); G.uZenith.value.multiplyScalar(k * 0.8).multiply(this.c1); G.uGlow.value.multiplyScalar(k); G.uSunColor.value.multiplyScalar(1 - gloom * 0.6);
+      this.sun.intensity *= 1 - gloom * 0.55; this.hemi.intensity *= 1 - gloom * 0.12;
+    }
+    if (a.flash) { const f = a.flash; this.hemi.intensity += f * 5; this.c1.setRGB(0.62, 0.72, 0.95); G.uHorizon.value.lerp(this.c1, f * 0.55); G.uZenith.value.lerp(this.c1, f * 0.4); }
   }
   dispose() { this.scene.remove(this.sun, this.sun.target, this.hemi, this.dome); }
 }

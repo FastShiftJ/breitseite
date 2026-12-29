@@ -27,7 +27,7 @@ export class CameraRig {
     this.trauma = Math.min(1.4, this.trauma + power * Math.exp(-d / 420) * this.shakeScale);
   }
 
-  update(dt: number, ship: Ship, p: Pose, aim: AimState, squad: Squadron | null, squadPos: { x: number; y: number; z: number } | null, terrain: Terrain) {
+  update(dt: number, ship: Ship, p: Pose, aim: AimState, squad: Squadron | null, squadPos: { x: number; y: number; z: number } | null, terrain: Terrain, water: (x: number, z: number) => number = () => 0) {
     const L = ship.spec.hull.length, dx = dirX(aim.yaw), dz = dirZ(aim.yaw), h = ship.spec.hull;
     const target = this.look.set(p.x + dx * aim.range, 0, p.z + dz * aim.range);
     this.t += dt;
@@ -51,7 +51,7 @@ export class CameraRig {
       const d = (L * 1.12 + 45) * this.distance;
       this.pos.set(p.x - dx * d, p.y * 0.5 + (L * 0.27 + 15) * (0.45 + this.distance * 0.55), p.z - dz * d);
     }
-    this.pos.y = Math.max(this.pos.y, terrain.height(this.pos.x, this.pos.z) + 9, 6);
+    this.pos.y = Math.max(this.pos.y, terrain.height(this.pos.x, this.pos.z) + 9, water(this.pos.x, this.pos.z) + 5, 6);
     if (this.blend && this.has) { this.offset.copy(this.last).sub(this.pos); this.blend = false; if (this.offset.length() > 6000) this.offset.set(0, 0, 0); }
     this.offset.multiplyScalar(Math.exp(-7 * dt)); this.pos.add(this.offset);
     this.last.copy(this.pos); this.has = true;

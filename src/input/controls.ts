@@ -9,13 +9,13 @@ const KEYS: Record<string, Action> = {
 };
 export const KEY_HELP: [string, string][] = [
   ['W / S', 'Maschinentelegraf: Fahrt stufenweise'], ['A / D', 'Ruder Backbord / Steuerbord'], ['Maus', 'Zielen: seitlich Vorhalt, vertikal Entfernung'], ['Linksklick / Leertaste', 'Feuern, Torpedos los, Angriff der Staffel'],
-  ['Rechtsklick / Umschalt', 'Geschützansicht'], ['Mausrad', 'Vergrößerung'], ['1 / 2 / 3', 'Panzergranate, Sprenggranate, Torpedo (Träger: Staffeln)'], ['C', 'Kamera: Verfolger, Brücke, Geschütz'], ['X', 'Ziel erfassen oder lösen'],
+  ['Rechtsklick / Umschalt', 'Geschützansicht'], ['Mausrad', 'Vergrößerung'], ['1 / 2 / 3', 'Panzergranate, Sprenggranate, Torpedo oder Minen (Träger: Staffeln)'], ['C', 'Kamera: Verfolger, Brücke, Geschütz'], ['X', 'Ziel erfassen oder lösen'],
   ['F', 'Klassenfähigkeit'], ['R', 'Schadensabwehr'], ['V', 'Staffel zurückrufen'], ['M', 'Übersichtskarte mit Autopilot'], ['Tab', 'Gefechtstabelle'], ['G', 'Schiffshorn'], ['Esc', 'Pause'],
 ];
 
 export const TOUCH_HELP: [string, string][] = [
   ['Wischen', 'Zielen: seitlich Vorhalt, vertikal Entfernung'], ['Regler unten links', 'Ruder, in der Luft Kurs der Staffel'], ['＋ / −', 'Fahrt stufenweise, in der Luft beschleunigt ＋'],
-  ['Feuer', 'Halten feuert, dabei ziehen zielt weiter'], ['Zwei Finger', 'Vergrößerung'], ['Waffenfelder', 'Munition, Torpedos, Staffeln, Fähigkeit, Schadensabwehr'],
+  ['Feuer', 'Halten feuert, dabei ziehen zielt weiter'], ['Zwei Finger', 'Vergrößerung'], ['Waffenfelder', 'Munition, Torpedos, Minen, Staffeln, Fähigkeit, Schadensabwehr'],
   ['Punktestand', 'Gefechtstabelle öffnen und schließen'], ['Minikarte', 'Übersichtskarte, Tippen setzt einen Kurs'],
 ];
 

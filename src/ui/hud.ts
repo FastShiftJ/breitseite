@@ -15,7 +15,7 @@ import { $, clock, dec, el, esc, glyphPath, glyphSvg, icon, km, num } from './do
 import { ACCENT, ALLY, FOE, drawMap, terrainImage } from './minimap';
 
 const SQ: Record<SquadronType, string> = { recon: 'Aufklärer', dive: 'Sturzbomber', torpedo: 'Torpedobomber', fighter: 'Jäger' };
-const ABILITY = { repair: 'Reparaturtrupp', smoke: 'Rauchwand', hydro: 'Horchgerät', fighters: 'Jagdschutz' };
+const ABILITY = { repair: 'Reparaturtrupp', smoke: 'Rauchwand', hydro: 'Horchgerät', fighters: 'Jagdschutz', overdrive: 'Kesselüberlast' };
 const RESULT = { citadel: 'Zitadelle', penetration: 'Durchschlag', overpenetration: 'Überdurchschlag', ricochet: 'Abgeprallt', shatter: 'Kein Durchschlag' };
 const STATUS = { fire: 'Feuer an Bord', flood: 'Wassereinbruch', rudder: 'Ruderausfall', engine: 'Maschinenschaden', turret: 'Turm ausgefallen', turretLost: 'Turm zerstört' };
 const ZONES = { bow: 'Bug', mid: 'Mittschiffs', stern: 'Heck', super: 'Aufbauten', turret: 'Turm' };
@@ -32,11 +32,13 @@ export class Hud {
   constructor(parent: HTMLElement, private w: World, private pc: PlayerController, private rig: CameraRig, private view: (s: Ship) => ShipView | undefined, private touch: boolean) {
     const s = pc.ship, sp = s.spec, cvn = sp.squadrons.length > 0;
     const slots = cvn ? sp.squadrons.map((q, i) => ({ k: `weapon${i + 1}`, key: i + 1, ic: q.type === 'torpedo' ? 'torpedo' : q.type, n: SQ[q.type] }))
-      : [{ k: 'weapon1', key: 1, ic: 'ap', n: 'Panzergranate' }, { k: 'weapon2', key: 2, ic: 'he', n: 'Sprenggranate' }, ...(sp.torpedoes ? [{ k: 'weapon3', key: 3, ic: 'torpedo', n: 'Torpedos' }] : [])];
+      : [{ k: 'weapon1', key: 1, ic: 'ap', n: 'Panzergranate' }, { k: 'weapon2', key: 2, ic: 'he', n: 'Sprenggranate' }, ...(sp.torpedoes ? [{ k: 'weapon3', key: 3, ic: 'torpedo', n: 'Torpedos' }] : sp.mines ? [{ k: 'weapon3', key: 3, ic: 'mine', n: 'Minensperre' }] : [])];
     this.root = el(`<div class="hud${touch ? ' touch' : ''}">
       <canvas class="marks"></canvas>
       <div class="top"><div class="score glass"><div class="team ally"><b data-s0>0</b><i><u data-b0></u></i></div><div class="mid"><span data-clock></span><div class="caps" data-caps></div></div><div class="team foe"><b data-s1>0</b><i><u data-b1></u></i></div></div>
         <canvas class="compass" width="720" height="64"></canvas></div>
+      <div class="boss" data-boss hidden><div class="row"><b></b><span></span></div><div class="bar"><u></u>${BALANCE.boss.phases.map((p) => `<s style="left:${p * 100}%"></s>`).join('')}</div></div>
+      <div class="banner" data-banner hidden><b></b><span></span></div>
       <div class="feed" data-feed></div><div class="ribbons" data-ribbons></div>
       <div class="hint glass" data-hint hidden></div>
       <div class="status glass"><div class="row"><span class="name">${glyphSvg(sp.class, 18)}${esc(sp.name)}</span><span class="hp" data-hp></span></div><div class="bar"><s data-heal></s><u data-bar></u></div>
@@ -81,6 +83,9 @@ export class Hud {
   // ---------------------------------------------------------------- Meldungen
 
   showHint(html: string, seconds: number) { this.hint.innerHTML = html; this.hint.hidden = false; this.hintUntil = this.w.time + seconds; }
+  private bannerUntil = 0;
+  /** Große Ansage in der Bildmitte, für Wellen und Endgegner. */
+  banner(title: string, text: string, hot = false, seconds = 4.2) { const b = $(this.root, '[data-banner]'); $(b, 'b').textContent = title; $(b, 'span').textContent = text; b.classList.toggle('hot', hot); b.hidden = true; void b.offsetWidth; b.hidden = false; this.bannerUntil = this.w.time + seconds; this.root.classList.add('telling'); }
   private feed(html: string) { const f = $(this.root, '[data-feed]'), n = el(`<div>${html}</div>`); f.append(n); while (f.children.length > 5) f.firstElementChild!.remove(); setTimeout(() => n.classList.add('out'), 6500); setTimeout(() => n.remove(), 7000); }
   private ribbon(key: string, label: string, dmg: number, hot: boolean) {
     const box = $(this.root, '[data-ribbons]'); let r = this.ribbonSum.get(key);
@@ -99,6 +104,11 @@ export class Hud {
         } else if (e.ship === me) { this.hurt.push({ a: bearing(me.x, me.z, e.attacker.x, e.attacker.z), t: 1 }); if (e.result === 'citadel') this.feed(`<b class="hot">Zitadellentreffer</b> ${ZONES[e.zone]} −${num(e.damage)}`); }
         break;
       case 'torpedoHit': if (e.attacker === me) { this.ribbon('torp', 'Torpedotreffer', e.damage, true); this.floats.push({ x: e.x, y: 24, z: e.z, text: num(e.damage), t: 0, hot: true }); this.hitFlash = 1; this.hitHot = true; } if (e.ship === me) this.feed(`<b class="hot">Torpedotreffer</b> −${num(e.damage)}`); break;
+      case 'mineHit': if (e.attacker === me) { this.ribbon('mine', 'Minentreffer', e.damage, true); this.floats.push({ x: e.x, y: 24, z: e.z, text: num(e.damage), t: 0, hot: true }); this.hitFlash = 1; this.hitHot = true; } if (e.ship === me) this.feed(`<b class="hot">Mine getroffen</b> −${num(e.damage)}`); break;
+      case 'strike': { const h = e.hits.find((q) => q.ship === me); if (h) { this.hurt.push({ a: bearing(me.x, me.z, e.strike.owner.x, e.strike.owner.z), t: 1 }); this.feed(`<b class="hot">Trommelfeuer</b> −${num(h.damage)}`); } break; }
+      case 'wave': if (e.boss) this.banner('Leviathan', 'Der letzte Angreifer läuft ein. Versenkt ihn!', true, 5.5); else this.banner(`Welle ${e.n} von ${e.total}`, `${e.ships} Angreifer im Anmarsch`); break;
+      case 'waveClear': this.banner(`Welle ${e.n} abgewehrt`, 'Schiffe werden repariert'); break;
+      case 'boss': this.banner(e.phase === 1 ? 'Panzerung aufgerissen' : 'Letztes Aufbäumen', e.phase === 1 ? 'Der Leviathan lädt schneller und feuert auf zwei Ziele' : 'Volle Fahrt und dreifaches Trommelfeuer', true); break;
       case 'bombHit': if (e.attacker === me) { this.ribbon('bomb', 'Bombentreffer', e.damage, true); this.floats.push({ x: e.x, y: e.y + 14, z: e.z, text: num(e.damage), t: 0, hot: true }); } break;
       case 'status': if (e.ship === me) this.feed(`<b class="hot">${STATUS[e.what]}</b>`); else if (e.attacker === me) this.ribbon(`s${e.what}`, STATUS[e.what], 0, false); break;
       case 'sunk': this.feed(e.by === me ? `Du hast ${tn(e.ship)} versenkt` : e.by && e.ship === me ? `${tn(e.by)} hat dich versenkt` : e.by ? `${tn(e.by)} versenkt ${tn(e.ship)}` : `${tn(e.ship)} gesunken`); if (e.by === me) this.ribbon('sink', 'Versenkt', 0, true); break;
@@ -139,12 +149,13 @@ export class Hud {
       if (!q.ok) { if (tgt) this.edgeArrow(g, s, cx, cy, ACCENT); continue; }
       g.globalAlpha = foe || tgt ? 1 : 0.7; const y = q.y - 8; g.save(); g.translate(q.x - (small ? 8 : 9), y - 26); g.scale(small ? 0.68 : 0.76, small ? 0.68 : 0.76); g.fillStyle = 'rgba(4,10,16,.45)'; g.translate(1, 1); g.fill(glyphPath(s.spec.class), 'evenodd'); g.translate(-1, -1); g.fillStyle = c; g.fill(glyphPath(s.spec.class), 'evenodd'); g.restore();
       const bw = tgt ? 74 : 46; g.fillStyle = 'rgba(4,10,16,.55)'; g.fillRect(q.x - bw / 2 - 1, y - 3, bw + 2, 5); g.fillStyle = c; g.fillRect(q.x - bw / 2, y - 2, (bw * s.hp) / s.maxHp, 3);
-      font(12, 580); if (named.has(s) && (tgt || !small)) text(foe ? `${km(d)} km` : s.name, q.x, y + 14, '#fff'); if (tgt) { font(13, 620); text(`${s.spec.name} · ${s.name}`, q.x, y - 34, '#fff'); }
+      font(12, 580); if (named.has(s) && (tgt || !small)) text(foe ? `${km(d)} km` : s.name, q.x, y + 14, '#fff'); if (tgt) { font(13, 620); text(s.spec.boss ? s.name : `${s.spec.name} · ${s.name}`, q.x, y - 34, '#fff'); }
       if (s.fires.length || s.floods.length) { g.fillStyle = ACCENT; for (let i = 0; i < s.fires.length + s.floods.length; i++) { g.beginPath(); g.arc(q.x + bw / 2 + 6 + i * 6, y - 0.5, 2, 0, TAU); g.fill(); } }
       g.globalAlpha = 1;
     }
 
-    // Torpedowarnung
+    this.strikes(g, text, font); this.minesOnWater(g, me, team);
+    // Warnungen: die dringendste zuerst
     let danger = false;
     for (const t of w.torpedoes) {
       if (t.owner.team === team || !t.spotted) continue; const d = dist2(me.x, me.z, t.x, t.z); if (d > 4500) continue;
@@ -152,7 +163,11 @@ export class Hud {
       const rx = me.x - t.x, rz = me.z - t.z, vx = dirX(t.heading) * t.speed - me.vx, vz = dirZ(t.heading) * t.speed - me.vz, tt = (rx * vx + rz * vz) / (vx * vx + vz * vz);
       if (me.alive && tt > 0 && tt < 25 && Math.hypot(rx - vx * tt, rz - vz * tt) < me.radius + 90) { danger = true; this.radial(g, cx, cy, bearing(me.x, me.z, t.x, t.z), 118, ACCENT); }
     }
-    if (danger) { font(15, 660); g.globalAlpha = 0.86 + 0.14 * Math.sin(performance.now() / 130); g.fillStyle = ACCENT; g.beginPath(); g.roundRect(cx - 96, cy - 164, 192, 32, 16); g.fill(); g.fillStyle = '#1d0d02'; g.fillText('Torpedos! Abdrehen', cx, cy - 143); g.globalAlpha = 1; }
+    const hail = me.alive && w.strikes.some((q) => q.owner.team !== team && dist2(me.x, me.z, q.x, q.z) < q.r + me.radius * 0.35);
+    const mined = me.alive && w.mines.some((m) => { if (!m.spotted || m.owner.team === team) return false; const rx = m.x - me.x, rz = m.z - me.z, al = rx * dirX(me.heading) + rz * dirZ(me.heading); return al > 0 && al < me.radius + 650 && Math.abs(rx * Math.cos(me.heading) + rz * Math.sin(me.heading)) < me.spec.hull.beam / 2 + BALANCE.mine.pull; });
+    const warn = hail ? 'Trommelfeuer! Raus aus dem Kreis' : danger ? 'Torpedos! Abdrehen' : mined ? 'Minen voraus' : '';
+    this.root.classList.toggle('warned', !!warn);
+    if (warn) { const wy = this.root.classList.contains('bossing') ? Math.max(cy - 164, Math.min(this.touch && small ? 296 : 172, cy - 84)) : cy - 164; font(15, 660); const hw = g.measureText(warn).width / 2 + 20; g.globalAlpha = 0.86 + 0.14 * Math.sin(performance.now() / 130); g.fillStyle = ACCENT; g.beginPath(); g.roundRect(cx - hw, wy, hw * 2, 32, 16); g.fill(); g.fillStyle = '#1d0d02'; g.fillText(warn, cx, wy + 21); g.globalAlpha = 1; }
     for (const h of this.hurt) { h.t -= dt * 0.6; g.globalAlpha = clamp(h.t, 0, 1); this.radial(g, cx, cy, h.a, 96, FOE); } this.hurt = this.hurt.filter((h) => h.t > 0); g.globalAlpha = 1;
 
     if (me.alive) { if (pc.squad) this.squadReticle(g, text, font, cx, cy); else this.reticle(g, text, font, cx, cy, gun); }
@@ -161,13 +176,29 @@ export class Hud {
     this.floats = this.floats.filter((f) => f.t < 1.5); g.globalAlpha = 1;
     if (this.hitFlash > 0) { g.globalAlpha = this.hitFlash; g.strokeStyle = this.hitHot ? ACCENT : '#fff'; g.lineWidth = 2.5; const a = 9 + (1 - this.hitFlash) * 5, b = a + 9; g.beginPath(); for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.moveTo(cx + x * a, cy + y * a); g.lineTo(cx + x * b, cy + y * b); } g.stroke(); g.globalAlpha = 1; }
   }
+  /** Kreise des angekündigten Trommelfeuers auf dem Wasser. Der helle Rand läuft bis zum Einschlag herum. */
+  private strikes(g: CanvasRenderingContext2D, text: (s: string, x: number, y: number, c: string) => void, font: (s: number, k?: number) => void) {
+    for (const q of this.w.strikes) {
+      const c = q.owner.team === this.pc.ship.team ? ALLY : ACCENT, N = 44, pts: { x: number; y: number; ok: boolean }[] = []; for (let i = 0; i <= N; i++) { const a = (i / N) * TAU; pts.push(this.project(q.x + Math.sin(a) * q.r, 2, q.z - Math.cos(a) * q.r)); }
+      const mid = this.project(q.x, 2, q.z); if (pts.every((p) => !p.ok)) continue;
+      if (pts.every((p) => p.ok)) { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.fillStyle = c; g.globalAlpha = 0.12 + 0.16 * (1 - q.t / q.warn); g.fill(); g.globalAlpha = 1; }
+      const line = (to: number, w: number, a: number) => { g.strokeStyle = c; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); let open = false; for (let i = 0; i <= to; i++) { const p = pts[i]; if (!p.ok) { open = false; continue; } if (open) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); open = true; } g.stroke(); g.globalAlpha = 1; };
+      line(N, 1.5, 0.55); line(Math.round(N * (1 - q.t / q.warn)), 4, 1); if (mid.ok) { font(15, 660); text(`${Math.ceil(q.t)} s`, mid.x, mid.y + 5, '#fff'); }
+    }
+  }
+  private minesOnWater(g: CanvasRenderingContext2D, me: Ship, team: number) {
+    for (const m of this.w.mines) {
+      const own = m.owner.team === team; if ((!own && !m.spotted) || m.age < 0) continue; const d = dist2(me.x, me.z, m.x, m.z); if (d > 3200) continue;
+      const q = this.project(m.x, 4, m.z); if (!q.ok) continue; g.globalAlpha = clamp(1.5 - d / 2800, 0.25, own ? 0.75 : 1); g.fillStyle = own ? ALLY : ACCENT; g.beginPath(); g.moveTo(q.x, q.y - 14); g.lineTo(q.x + 5, q.y - 9); g.lineTo(q.x, q.y - 4); g.lineTo(q.x - 5, q.y - 9); g.fill(); g.globalAlpha = 1;
+    }
+  }
   private radial(g: CanvasRenderingContext2D, cx: number, cy: number, a: number, r: number, c: string) { const k = a - this.pc.aim.yaw - TAU / 4; g.strokeStyle = c; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, r, k - 0.16, k + 0.16); g.stroke(); g.lineCap = 'butt'; }
   private edgeArrow(g: CanvasRenderingContext2D, s: Ship, cx: number, cy: number, c: string) { const d = wrap(bearing(this.pc.ship.x, this.pc.ship.z, s.x, s.z) - this.pc.aim.yaw) > 0 ? 1 : -1, x = cx + d * (this.W / 2 - 28); g.fillStyle = c; g.beginPath(); g.moveTo(x + d * 9, cy); g.lineTo(x - d * 5, cy - 9); g.lineTo(x - d * 5, cy + 9); g.fill(); }
 
   private reticle(g: CanvasRenderingContext2D, text: (s: string, x: number, y: number, c: string) => void, font: (s: number, k?: number) => void, cx: number, cy: number, gun: boolean) {
     const pc = this.pc, me = pc.ship, m = me.spec.main, torp = pc.weapon === 'torpedo';
     const c = this.project(me.cmd.aimX, 0, me.cmd.aimZ), y0 = pc.aim.lift > 0 ? c.y : cy;
-    if (torp) { this.torpedoFan(g); if (pc.torpLead) { const q = this.project(pc.torpLead.x, 1, pc.torpLead.z); if (q.ok) { g.strokeStyle = ACCENT; g.lineWidth = 2; g.beginPath(); g.moveTo(q.x, q.y - 60); g.lineTo(q.x, q.y + 6); g.stroke(); font(12, 600); text('Vorhalt', q.x, q.y - 66, ACCENT); } } }
+    if (torp) { if (me.spec.mines) this.minePreview(g, text, font); else this.torpedoFan(g); if (pc.torpLead) { const q = this.project(pc.torpLead.x, 1, pc.torpLead.z); if (q.ok) { g.strokeStyle = ACCENT; g.lineWidth = 2; g.beginPath(); g.moveTo(q.x, q.y - 60); g.lineTo(q.x, q.y + 6); g.stroke(); font(12, 600); text('Vorhalt', q.x, q.y - 66, ACCENT); } } }
     // Vorhaltemarke der Feuerleitung
     if (!torp && pc.lead && pc.target) {
       const q = this.project(pc.lead.x, 0, pc.lead.z), t = this.project(pc.target.x, 2, pc.target.z), inR = pc.lead.dist <= pc.maxRange, col = inR ? ACCENT : 'rgba(255,255,255,.55)';
@@ -175,6 +206,10 @@ export class Hud {
     }
     g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 1.5; g.beginPath(); const L = gun ? 190 : 44; g.moveTo(cx - L, y0); g.lineTo(cx - 10, y0); g.moveTo(cx + 10, y0); g.lineTo(cx + L, y0); g.moveTo(cx, y0 + 10); g.lineTo(cx, y0 + (gun ? 90 : 26));
     if (gun) for (let i = 1; i <= 6; i++) for (const s of [-1, 1]) { const x = cx + s * i * 30; g.moveTo(x, y0 - (i % 2 ? 4 : 8)); g.lineTo(x, y0 + (i % 2 ? 4 : 8)); } g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, y0, 1.7, 0, TAU); g.fill();
+    // Sturm: die Flügel neigen sich mit dem Schiff und leuchten, solange es ruhig genug zum Feuern liegt
+    if (m && this.w.weather.sea > BALANCE.ballistics.rollSea[0]) {
+      const p = this.w.rollPenalty(me), a = clamp(me.roll * 2.6, -0.8, 0.8), r = Math.min(L + 22, this.W / 2 - 46), c = p < 0.18 ? ACCENT : 'rgba(255,255,255,.6)'; g.strokeStyle = c; g.lineWidth = p < 0.18 ? 4 : 2.5; g.lineCap = 'round'; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(cx + s * r * Math.cos(a), y0 + s * r * Math.sin(a)); g.lineTo(cx + s * (r + 24) * Math.cos(a), y0 + s * (r + 24) * Math.sin(a)); } g.stroke(); g.lineCap = 'butt';
+    }
     if (m && !torp) {
       // Stand jedes Turms: Ring schließt sich beim Nachladen, orange = feuerbereit
       me.turrets.forEach((t, i) => {
@@ -186,6 +221,12 @@ export class Hud {
       if (a >= pc.maxRange * 0.999) { font(12); text('Maximale Reichweite', tx, y0 + 80, 'rgba(255,255,255,.7)'); } g.textAlign = 'center';
     }
     if (gun) { font(12, 600); text(`${dec(this.rig.zoom)}×`, cx - 72, y0 + 34, 'rgba(255,255,255,.85)'); }
+  }
+  /** Lage der Sperre auf dem Wasser, bevor sie geworfen wird. */
+  private minePreview(g: CanvasRenderingContext2D, text: (s: string, x: number, y: number, c: string) => void, font: (s: number, k?: number) => void) {
+    const s = this.pc.ship, M = s.spec.mines!, t = this.w.mineTarget(s, s.cmd.aimX, s.cmd.aimZ), c = s.mines.charges ? ACCENT : 'rgba(255,255,255,.45)', pts = Array.from({ length: M.count }, (_, i) => { const o = (i - (M.count - 1) / 2) * M.spacing; return this.project(t.x + Math.cos(t.heading) * o, 2, t.z + Math.sin(t.heading) * o); });
+    g.strokeStyle = g.fillStyle = c; g.lineWidth = 1.5; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); for (const p of pts) { if (!p.ok) continue; g.beginPath(); g.arc(p.x, p.y, 4.5, 0, TAU); g.fill(); }
+    const m = pts[(M.count - 1) >> 1]; if (m.ok) { font(12, 600); text(`${km(t.dist)} km · ${dec(t.time)} s Flug`, m.x, m.y + 26, '#fff'); }
   }
   private torpedoFan(g: CanvasRenderingContext2D) {
     const s = this.pc.ship, T = s.spec.torpedoes!, yaw = this.pc.aim.yaw, i = s.launchers.findIndex((l, k) => l.reload <= 0 && this.w.launcherBears(s, k, yaw)), n = T.launchers[0].tubes, h = ((n - 1) / 2) * BALANCE.torpedo.spread * DEG;
@@ -215,10 +256,13 @@ export class Hud {
   private panels() {
     const w = this.w, s = this.pc.ship, m = w.mode, me = s.team, sp = s.spec;
     const conv = m.convoy.length > 0, tgt = conv ? BALANCE.match.convoyNeeded : m.target;
-    this.set('[data-s0]', num(m.score[me])); this.set('[data-s1]', num(m.score[1 - me])); this.set('[data-clock]', clock(w.duration - w.time));
-    $(this.root, '[data-b0]').style.width = `${clamp((100 * m.score[me]) / tgt, 0, 100)}%`; $(this.root, '[data-b1]').style.width = `${clamp((100 * m.score[1 - me]) / tgt, 0, 100)}%`;
-    const caps = conv ? '<span>angekommen · versenkt</span>' : m.points.map((p) => `<i class="${p.owner === -1 ? '' : p.owner === me ? 'ally' : 'foe'}${p.contested ? ' hot' : ''}">${p.id}</i>`).join(''); const cb = $(this.root, '[data-caps]'); if (cb.innerHTML !== caps) cb.innerHTML = caps;
-    if (this.touch) { const fly = !!this.pc.squad; this.set('[data-fire]', fly ? 'Angriff' : this.pc.weapon === 'torpedo' ? 'Torpedo' : 'Feuer'); $(this.root, '[data-a=recall]').hidden = !fly; $(this.root, '[data-a=lock]').hidden = $(this.root, '[data-a=camera]').hidden = $(this.root, '[data-a=gunView]').hidden = fly; }
+    const siege = m.waves > 0, safe = m.guard.filter((q) => q.alive).length, foes = siege ? w.ships.filter((q) => q.team !== me && q.alive).length : 0, s0 = siege ? safe : m.score[me], s1 = siege ? foes : m.score[1 - me];
+    this.set('[data-s0]', num(s0)); this.set('[data-s1]', num(s1)); this.set('[data-clock]', clock(w.duration - (w.endedAt || w.time)));
+    $(this.root, '[data-b0]').style.width = `${clamp((100 * s0) / (siege ? m.guard.length : tgt), 0, 100)}%`; $(this.root, '[data-b1]').style.width = `${clamp((100 * s1) / (siege ? w.config.teamSize : tgt), 0, 100)}%`;
+    const caps = conv ? '<span>angekommen · versenkt</span>' : siege ? `<span>${m.waveIn > 0 ? `${m.wave + 1 === m.waves ? 'Leviathan' : `Welle ${m.wave + 1}`} in ${Math.ceil(m.waveIn)} s` : m.wave < m.waves ? `Welle ${m.wave} von ${m.waves}` : 'Letzte Welle'}</span>` : m.points.map((p) => `<i class="${p.owner === -1 ? '' : p.owner === me ? 'ally' : 'foe'}${p.contested ? ' hot' : ''}">${p.id}</i>`).join(''); const cb = $(this.root, '[data-caps]'); if (cb.innerHTML !== caps) cb.innerHTML = caps;
+    const bs = m.boss, bb = $(this.root, '[data-boss]'); bb.hidden = !bs || !bs.alive; this.root.classList.toggle('bossing', !bb.hidden); if (bs?.alive) { $(bb, 'b').textContent = bs.name; $(bb, 'span').textContent = `${num(bs.hp)}${bs.visible[me] ? '' : ' · nicht in Sicht'}`; $(bb, 'u').style.width = `${(100 * bs.hp) / bs.maxHp}%`; }
+    const bn = $(this.root, '[data-banner]'); if (!bn.hidden && w.time > this.bannerUntil) { bn.hidden = true; this.root.classList.remove('telling'); }
+    if (this.touch) { const fly = !!this.pc.squad; this.set('[data-fire]', fly ? 'Angriff' : this.pc.weapon === 'torpedo' ? (sp.mines ? 'Minen' : 'Torpedo') : 'Feuer'); $(this.root, '[data-a=recall]').hidden = !fly; $(this.root, '[data-a=lock]').hidden = $(this.root, '[data-a=camera]').hidden = $(this.root, '[data-a=gunView]').hidden = fly; }
     this.set('[data-hp]', this.touch ? num(s.hp) : `${num(s.hp)} / ${num(s.maxHp)}`); const bar = $(this.root, '[data-bar]'); bar.style.width = `${(100 * s.hp) / s.maxHp}%`; bar.classList.toggle('low', s.hp < s.maxHp * 0.3); $(this.root, '[data-heal]').style.width = `${Math.min(100, (100 * (s.hp + (sp.ability.type === 'repair' ? s.healable : 0))) / s.maxHp)}%`;
     this.set('[data-speed]', `${Math.round(Math.abs(s.speed) / BALANCE.movement.knotsToMs)} kn`); $(this.root, '[data-rud]').style.left = `${50 + s.rudder * 50}%`; $(this.root, '[data-rud]').classList.toggle('jam', s.rudderJam > 0);
     $(this.root, '[data-tele]').querySelectorAll('i').forEach((n, i) => n.classList.toggle('on', i === this.pc.step));
@@ -229,13 +273,14 @@ export class Hud {
     else {
       const live = s.turrets.filter((t) => !t.destroyed && t.disabled <= 0), rl = live.length ? Math.max(...live.map((t) => t.reload)) : 0, rdy = live.filter((t) => t.reload <= 0).length, t1 = rl > 0 ? `${dec(rl)} s` : 'bereit';
       card('weapon1', t1, this.pc.weapon === 'ap', rdy === 0); card('weapon2', t1, this.pc.weapon === 'he', rdy === 0); if (rdy === live.length && rdy && this.readyPrev < rdy) this.onReady(); this.readyPrev = rdy;
+      if (sp.mines) { const q = s.mines; card('weapon3', q.charges ? `${q.charges} von ${sp.mines.charges}` : `${Math.ceil(q.reload)} s`, this.pc.weapon === 'torpedo', !q.charges && !q.queue); }
       if (sp.torpedoes) { const l = s.launchers.filter((q) => q.reload <= 0).length; card('weapon3', l ? `${l} von ${s.launchers.length}` : `${Math.ceil(Math.min(...s.launchers.map((q) => q.reload)))} s`, this.pc.weapon === 'torpedo', !l); }
     }
     card('ability', s.abilityActive > 0 ? `aktiv ${Math.ceil(s.abilityActive)} s` : s.abilityCooldown > 0 ? `${Math.ceil(s.abilityCooldown)} s` : 'bereit', s.abilityActive > 0, s.abilityCooldown > 0 && s.abilityActive <= 0);
     card('damageControl', s.dcCooldown > 0 ? `${Math.ceil(s.dcCooldown)} s` : 'bereit', s.immune > 0 && s.dcCooldown > 0, s.dcCooldown > 0); $(this.root, '[data-a="damageControl"]').classList.toggle('urge', s.dcCooldown <= 0 && s.fires.length + s.floods.length > 0);
     this.silhouette(s);
     drawMap(this.mini, 440, w, this.base, s, this.pc.aim.yaw, false); if (this.mapOpen) drawMap(this.fullCtx, 1200, w, this.base, s, this.pc.aim.yaw, true);
-    const W = w.weather, tag = W.rain > 0.35 ? 'Regen' : W.fog > 0.38 ? 'Nebel' : W.night > 0.5 ? 'Dämmerung' : W.cloud > 0.6 ? 'Bewölkt' : 'Klar', hh = Math.floor(W.hour), wx = `<span>${String(hh).padStart(2, '0')}:${String(Math.floor((W.hour - hh) * 60)).padStart(2, '0')} · ${tag}</span><span>Sicht ${km(W.visibility)} km</span><span class="wind"><i style="transform:rotate(${W.windDir / DEG}deg)">↑</i>${Math.round(W.wind)} m/s</span>`; const wb = $(this.root, '[data-wx]'); if (wb.innerHTML !== wx) wb.innerHTML = wx;
+    const W = w.weather, tag = W.storm > 0.15 ? 'Sturm' : W.rain > 0.35 ? 'Regen' : W.fog > 0.38 ? 'Nebel' : W.night > 0.5 ? 'Dämmerung' : W.cloud > 0.6 ? 'Bewölkt' : 'Klar', hh = Math.floor(W.hour), wx = `<span>${String(hh).padStart(2, '0')}:${String(Math.floor((W.hour - hh) * 60)).padStart(2, '0')} · ${tag}</span><span>Sicht ${km(W.visibility)} km</span><span class="wind"><i style="transform:rotate(${W.windDir / DEG}deg)">↑</i>${Math.round(W.wind)} m/s</span>`; const wb = $(this.root, '[data-wx]'); if (wb.innerHTML !== wx) wb.innerHTML = wx;
     for (const [k, r] of this.ribbonSum) if (w.time - r.t > 5) { r.el.remove(); this.ribbonSum.delete(k); }
     const d = $(this.root, '[data-dead]'); d.hidden = s.alive || !!w.over; if (!s.alive) d.innerHTML = `<b>Schiff gesunken</b><span>${s.lastAttacker ? `Versenkt von ${esc(s.lastAttacker.name)} (${esc(s.lastAttacker.spec.name)})` : 'Verloren'}</span><strong>Zurück in ${Math.ceil(s.respawnIn)} s</strong>`;
     if (!this.hint.hidden && w.time > this.hintUntil) this.hint.hidden = true;
@@ -256,7 +301,7 @@ export class Hud {
 }
 
 export function scoreTable(w: World, me: Ship | null): string {
-  const t = me?.team ?? 0, rows = (team: number) => w.ships.filter((s) => s.team === team && s.spec.class !== 'freighter').sort((a, b) => b.stats.damage - a.stats.damage).map((s) => `<tr class="${s === me ? 'me' : ''}"><td>${glyphSvg(s.spec.class, 17)}<b>${esc(s.name)}</b><small>${esc(s.spec.name)}, ${CLASS_NAMES[s.spec.class]}</small></td><td>${num(s.stats.damage)}</td><td>${s.stats.sinks}</td><td>${s.stats.deaths}</td></tr>`).join('');
+  const t = me?.team ?? 0, rows = (team: number) => w.ships.filter((s) => s.team === team && s.deployed && s.spec.class !== 'freighter').sort((a, b) => b.stats.damage - a.stats.damage).map((s) => `<tr class="${s === me ? 'me' : ''}"><td>${glyphSvg(s.spec.class, 17)}<b>${esc(s.name)}</b><small>${esc(s.spec.name)}, ${CLASS_NAMES[s.spec.class]}</small></td><td>${num(s.stats.damage)}</td><td>${s.stats.sinks}</td><td>${s.stats.deaths}</td></tr>`).join('');
   const tab = (team: number, n: string, c: string) => `<table class="${c}"><thead><tr><th>${n}</th><th>Schaden</th><th>Versenkt</th><th>Verloren</th></tr></thead><tbody>${rows(team)}</tbody></table>`;
   return `<div class="teams">${tab(t, 'Eigenes Team', 'ally')}${tab(1 - t, 'Gegner', 'foe')}</div>`;
 }

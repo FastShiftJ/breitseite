@@ -69,13 +69,14 @@ export class BotBrain {
     }
 
     const hp = s.hp / s.maxHp;
-    if (this.state !== 'retreat' && hp < BALANCE.ai.retreatHp && this.target && dist2(s.x, s.z, this.target.x, this.target.z) < 9500) {
+    if (!s.wave && this.state !== 'retreat' && hp < BALANCE.ai.retreatHp && this.target && dist2(s.x, s.z, this.target.x, this.target.z) < 9500) {
       this.state = 'retreat'; this.stateUntil = this.now + 35;
     }
     if (this.state === 'retreat' && this.now < this.stateUntil && hp < 0.6) { this.retreat(); return; }
 
     if (this.target) this.engage(this.target); else this.advance();
     this.useAbility(false);
+    if (s.spec.mines) this.layMines();
     if (s.spec.squadrons.length) this.carrier();
   }
 
@@ -86,7 +87,8 @@ export class BotBrain {
       if (!e.alive || e.team === s.team || !e.visible[s.team]) continue;
       const d = dist2(s.x, s.z, e.x, e.z);
       let v = -d / 1000 + (1 - e.hp / e.maxHp) * 4 + (d < range ? 6 : 0) + (e === this.target ? 2 : 0);
-      if (e.spec.class === 'freighter') v += 0.5;
+      if (e.spec.class === 'freighter') v += s.wave ? 3 : 0.5;
+      if (e.spec.boss) v += 1.5;
       if (s.spec.class === 'battleship' && e.spec.class === 'destroyer') v -= 2;
       if (e === s.lastAttacker) v += 1;
       // Mehrere Bots sollen nicht alle denselben Spieler jagen.
@@ -143,6 +145,13 @@ export class BotBrain {
       const a = R.next() * 6.28, r = best.radius * 0.45;
       return { x: best.x + Math.cos(a) * r, z: best.z + Math.sin(a) * r };
     }
+    if (m.guard.length) {
+      const g = m.guard.filter((q) => q.alive), t = g.length ? R.pick(g) : null;
+      if (t && s.team === 1) return { x: t.x + R.range(-900, 900), z: t.z + (foe.z - home.z > 0 ? 1 : -1) * R.range(1200, 2600) };
+      // Verteidiger halten eine Linie vor den Versorgern und rücken dem Gegner nur ein Stück entgegen
+      const h = bearing(home.x, home.z, foe.x, foe.z), out = R.range(0.22, 0.42) * dist2(home.x, home.z, foe.x, foe.z), side = R.range(-0.32, 0.32) * w.map.size;
+      return { x: home.x + dirX(h) * out + Math.cos(h) * side, z: home.z + dirZ(h) * out + Math.sin(h) * side };
+    }
     if (m.convoy.length) {
       const c = m.convoy.filter((q) => q.alive), lead = c[0];
       if (lead) {
@@ -189,7 +198,7 @@ export class BotBrain {
     const { s, w } = this, home = w.map.spawns[s.team], t = this.target;
     let x = home.x, z = home.z;
     if (t) { const h = bearing(t.x, t.z, s.x, s.z); x = clamp(s.x + dirX(h) * 3500, -w.map.size * 0.85, w.map.size * 0.85); z = clamp(s.z + dirZ(h) * 3500, -w.map.size * 0.85, w.map.size * 0.85); }
-    this.steerTo(x, z); this.useAbility(true); this.torpedoAttack();
+    this.steerTo(x, z); this.useAbility(true); this.torpedoAttack(); if (s.spec.mines) this.layMines();
   }
 
   // ------------------------------------------------ Waffen
@@ -216,9 +225,26 @@ export class BotBrain {
     c.fire = false;
     if (!inRange || !clear || hold || this.now < this.fireAt) return;
     const ready = w.readyTurrets(s), total = s.turrets.filter((q) => !q.destroyed && q.disabled <= 0).length;
+    // Im Sturm warten geübte Bots kurz, bis das Schiff waagerecht liegt
+    if (ready && w.rollPenalty(s) > 0.45 && this.now < this.fireAt + this.skill.steady) return;
     if (ready && ready >= Math.ceil(total * 0.5)) {
       c.fire = true; this.salvos++; this.rollError(); this.fireAt = this.now + this.skill.fireDelay + 0.5;
     }
+  }
+
+  /** Sperre dorthin werfen, wo der Gegner in einigen Sekunden durchfährt. */
+  private layMines() {
+    const { s, w } = this, q = s.mines, B = BALANCE.mine, M = s.spec.mines!;
+    if (!q.charges || q.queue || this.now < this.torpAt) return;
+    let best: { x: number; z: number } | null = null, score = 0;
+    for (const e of w.ships) {
+      if (!e.alive || e.team === s.team || !e.visible[s.team]) continue;
+      const t = w.mineTarget(s, e.x, e.z).time + B.arming + 5, x = e.x + e.vx * t, z = e.z + e.vz * t, d = dist2(s.x, s.z, x, z); if (d > M.range || d < 500) continue;
+      const v = e.radius + (e === this.target ? 60 : 0) + (e.spec.boss ? 80 : 0) - d * 0.01; if (v > score) { score = v; best = { x, z }; }
+    }
+    if (!best) return;
+    const err = this.skill.aimError * 0.4; s.cmd.aimX = best.x + w.rng.gauss() * err; s.cmd.aimZ = best.z + w.rng.gauss() * err;
+    s.cmd.torpedo = true; s.cmd.fire = false; this.torpAt = this.now + 7; this.fireAt = Math.max(this.fireAt, this.now + 0.4);
   }
 
   private torpReady() { return this.s.launchers.some((l) => l.reload <= 0); }
@@ -247,6 +273,7 @@ export class BotBrain {
       case 'repair': if (hp < 0.72 && s.healable > s.maxHp * 0.1) s.cmd.ability = true; break;
       case 'smoke': if (seen && s.hp < s.maxHp * 0.65 && (danger || hp < 0.5)) s.cmd.ability = true; break;
       case 'hydro': if (danger || (this.target && dist2(s.x, s.z, this.target.x, this.target.z) < 4200)) s.cmd.ability = true; break;
+      case 'overdrive': if (danger || (this.target && dist2(s.x, s.z, this.target.x, this.target.z) < 3200)) s.cmd.ability = true; break;
       case 'fighters': if (w.squadrons.some((q) => q.owner.team !== s.team && dist2(q.x, q.z, s.x, s.z) < 4500)) s.cmd.ability = true; break;
     }
   }

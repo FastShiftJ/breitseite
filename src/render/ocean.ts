@@ -36,6 +36,8 @@ export class Ocean {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private inst = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private frustum = new THREE.Frustum(); private pm = new THREE.Matrix4(); private box = new THREE.Box3();
+  /** Höchste mögliche Welle, für das Aussortieren unsichtbarer Kacheln. */
+  private amp = 9;
   private count = 0; private lod = 1;
   private shore: THREE.DataTexture | null = null;
 
@@ -80,7 +82,7 @@ export class Ocean {
             vec3 d3 = lay(vP + w*uTime*0.48, 0.0931, 0.97, -0.243); ds += d3.xy*0.9*(1.0-smoothstep(60.0,420.0,ld));
             vec3 d0 = lay(vP + w*uTime*0.76, 0.00223, 0.54, 0.842); ds += d0.xy*0.55;
           #endif
-          float rough = 0.18 + uSea * 0.24;
+          float rough = min(0.18 + uSea * 0.24, 0.78);
           sl += ds * rough * mix(1.0, 0.5, smoothstep(500.0, 7000.0, ld));
           if (uRain > 0.05) sl += (vec2(hash21(floor(vP*3.0)+floor(uTime*14.0)), hash21(floor(vP*3.0)+7.0+floor(uTime*14.0)))-0.5)*uRain*0.22*(1.0-smoothstep(20.0,160.0,ld));
           vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y));
@@ -112,7 +114,9 @@ export class Ocean {
           float D = min(m2 / (3.14159 * q * q), 60.0);
           c += uSunColor * D * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) * (1.0 - uCloud * 0.72) * 1.15;
           // Schaumkronen
-          float cap = smoothstep(0.30, 0.78, crest * (0.65 + uFoam) + (d1.z - 0.5) * 0.55) * uFoam;
+          float cap = smoothstep(0.30, 0.78, crest * (0.65 + uFoam) + (d1.z - 0.5) * 0.55) * min(uFoam, 1.0);
+          // Im Sturm zieht der Wind Gischt in langen Streifen über die See
+          float gale = smoothstep(1.0, 1.4, uFoam); if (gale > 0.0) { vec2 q = vec2(dot(vP, w), dot(vP, vec2(-w.y, w.x))); foam += gale * smoothstep(0.60, 0.80, vnoise(vec2(q.x * 0.012 - uTime * 0.25, q.y * 0.16)) * 0.65 + d2.z * 0.45) * 0.5 * (1.0 - smoothstep(900.0, 3800.0, ld)); }
           foam += cap * smoothstep(0.36, 0.72, d2.z * 0.75 + d1.z * 0.4) * (1.0 - smoothstep(1500.0, 5200.0, ld));
           vec3 fc = (uHorizon * 0.75 + uSunColor * 0.45 * sunUp) * mix(1.0, 0.55, uNight);
           c = mix(c, fc, clamp(foam, 0.0, 0.88));
@@ -140,17 +144,17 @@ export class Ocean {
 
   update(camera: THREE.PerspectiveCamera, sea: number, rain: number) {
     const u = this.mesh.material.uniforms;
-    u.uFoam.value = Math.min(1, sea * 1.05); u.uRain.value = rain;
+    u.uFoam.value = Math.min(1.5, sea * 1.05); u.uRain.value = rain;
     this.lod = 1 / camera.zoom; G.uLod.value = this.lod;
     this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    this.count = 0;
+    this.count = 0; this.amp = Math.max(4, G.uSea.value * 3.2);
     const root = S0 * 2 ** (LEVELS - 1);
     for (let i = -1; i < 1; i++) for (let j = -1; j < 1; j++) this.visit(i * root, j * root, root, LEVELS - 1, camera.position);
     this.mesh.geometry.instanceCount = this.count;
     this.inst.clearUpdateRanges(); this.inst.addUpdateRange(0, this.count * 3); this.inst.needsUpdate = true;
   }
   private visit(x: number, z: number, s: number, l: number, c: THREE.Vector3) {
-    this.box.min.set(x - 6, -9, z - 6); this.box.max.set(x + s + 6, 9, z + s + 6);
+    const a = this.amp, b = a * 0.75; this.box.min.set(x - b, -a, z - b); this.box.max.set(x + s + b, a, z + s + b);
     if (!this.frustum.intersectsBox(this.box)) return;
     if (l > 0) {
       const dx = Math.max(x - c.x, 0, c.x - x - s), dz = Math.max(z - c.z, 0, c.z - z - s);

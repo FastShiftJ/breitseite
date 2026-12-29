@@ -4,7 +4,7 @@ import { BALANCE } from '../config/balancing';
 
 /** Wetter und Tageszeit als Funktion der Matchzeit. */
 export class Weather {
-  fog = 0; rain = 0; cloud = 0; wind = 0; /** Richtung, in die der Wind weht (rad). */ windDir = 0; sea = 0; hour = 12;
+  fog = 0; rain = 0; cloud = 0; wind = 0; /** Richtung, in die der Wind weht (rad). */ windDir = 0; sea = 0; storm = 0; hour = 12;
   private keys: WeatherKey[];
   constructor(private map: MapConfig, variant: number) {
     this.keys = map.weather[variant % map.weather.length];
@@ -17,6 +17,7 @@ export class Weather {
     const a = k[i], b = k[i + 1], t = clamp((p - a.t) / (b.t - a.t), 0, 1);
     this.fog = lerp(a.fog, b.fog, t); this.rain = lerp(a.rain, b.rain, t); this.cloud = lerp(a.cloud, b.cloud, t);
     this.wind = lerp(a.wind, b.wind, t); this.sea = lerp(a.sea, b.sea, t);
+    this.storm = lerp(a.storm ?? 0, b.storm ?? 0, t);
     this.windDir = lerpAngle(a.windDir * DEG, b.windDir * DEG, t);
     this.hour = lerp(this.map.hours[0], this.map.hours[1], p);
   }

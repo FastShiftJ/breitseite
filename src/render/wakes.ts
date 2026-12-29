@@ -39,17 +39,19 @@ export class Wakes {
   /** `pose` liefert die interpolierte Lage, `shown` die Sichtbarkeit. */
   update(time: number, ships: Ship[], pose: (s: Ship) => { x: number; z: number; h: number; v: number; shown: boolean }) {
     const P = this.pos.array as Float32Array, D = this.dat.array as Float32Array;
-    P.fill(0); D.fill(0);
-    ships.slice(0, this.max).forEach((s, n) => {
+    let n = -1;
+    for (const s of ships) {
+      if (!s.alive) continue;
       const p = pose(s), hull = s.spec.hull, L2 = hull.length / 2;
       let tr = this.tracks.get(s);
       if (!tr || tr.life !== s.life) this.tracks.set(s, (tr = { life: s.life, pts: [], next: 0 }));
       const sx = p.x - Math.sin(p.h) * L2 * 0.95, sz = p.z + Math.cos(p.h) * L2 * 0.95;
       if (time >= tr.next || time < tr.next - 2) { tr.next = time + LIFE / TAIL; tr.pts.unshift({ x: sx, z: sz, h: p.h, v: Math.abs(p.v), t: time }); if (tr.pts.length > TAIL + 1) tr.pts.pop(); }
-      if (!p.shown) return;
+      if (!p.shown || n + 1 >= this.max) continue;
+      n++;
       const vm = s.maxSpeed, put = (seg: number, x: number, z: number, h: number, w: number, age: number, str: number, run: number) => {
         const c = Math.cos(h), q = Math.sin(h);
-        for (let k = 0; k < ACROSS; k++) { const u = (k / (ACROSS - 1)) * 2 - 1, i = (n * (SEG + 1) + seg) * ACROSS + k; P[i * 3] = x + c * u * w; P[i * 3 + 2] = z + q * u * w; D[i * 4] = u; D[i * 4 + 1] = age; D[i * 4 + 2] = str; D[i * 4 + 3] = run; }
+        for (let k = 0; k < ACROSS; k++) { const u = (k / (ACROSS - 1)) * 2 - 1, i = (n * (SEG + 1) + seg) * ACROSS + k; P[i * 3] = x + c * u * w; P[i * 3 + 1] = 0; P[i * 3 + 2] = z + q * u * w; D[i * 4] = u; D[i * 4 + 1] = age; D[i * 4 + 2] = str; D[i * 4 + 3] = run; }
       };
       const sp = Math.min(1, Math.abs(p.v) / vm);
       for (let i = 0; i <= HULL; i++) {
@@ -60,8 +62,10 @@ export class Wakes {
         const q = tr.pts[Math.min(i, tr.pts.length - 1)] ?? { x: sx, z: sz, h: p.h, v: 0, t: time }, age = Math.min(1, (time - q.t) / LIFE);
         put(HULL + i, q.x, q.z, q.h, hull.beam * 0.95 + age * hull.beam * 2.6 + 2, i < tr.pts.length ? age : 1, Math.min(1, q.v / vm), i);
       }
-    });
-    this.pos.needsUpdate = this.dat.needsUpdate = true;
+    }
+    // Nur belegte Spuren hochladen und zeichnen
+    n++; const v = n * (SEG + 1) * ACROSS; this.mesh.geometry.setDrawRange(0, n * SEG * (ACROSS - 1) * 6); this.pos.clearUpdateRanges(); this.dat.clearUpdateRanges(); this.pos.addUpdateRange(0, v * 3); this.dat.addUpdateRange(0, v * 4);
+    this.pos.needsUpdate = this.dat.needsUpdate = n > 0;
   }
   dispose() { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

@@ -4,6 +4,7 @@ import type { MapConfig } from '../config/types';
 import { DEG } from '../core/math';
 import { fbm } from '../core/rng';
 import { KEY_HELP, TOUCH_HELP } from '../input/controls';
+import { DAILY_BONUS, GOALS, dayKey, progressOf, rollDay, tasksOf } from '../progression/goals';
 import { LEAGUES, leagueOf, type ProfileStore, type Rewards } from '../progression/profile';
 import { drawFlag } from '../render/shipModel';
 import { QUALITY_NAMES } from '../render/renderer';
@@ -12,12 +13,13 @@ import { $, clock, dec, el, esc, icon, km, num } from './dom';
 import { scoreTable } from './hud';
 
 const MODES: { id: ModeId; name: string; text: string }[] = [
+  { id: 'defense', name: 'Hafen verteidigen', text: 'Fünf Angriffswellen, am Ende kommt der Leviathan.' },
   { id: 'tdm', name: 'Teamgefecht', text: 'Zwei Flotten, Punkte für jede Versenkung.' }, { id: 'conquest', name: 'Eroberung', text: 'Drei Kontrollpunkte einnehmen und halten.' },
   { id: 'convoy', name: 'Geleitschutz', text: 'Drei von fünf Frachtern ans Ziel bringen.' }, { id: 'duel', name: 'Duell', text: 'Eins gegen eins, drei Versenkungen zum Sieg.' },
 ];
 const DIFF: { id: Difficulty; name: string }[] = [{ id: 'recruit', name: 'Rekrut' }, { id: 'veteran', name: 'Veteran' }, { id: 'admiral', name: 'Admiral' }];
-type Tab = 'battle' | 'yard' | 'paint' | 'rank' | 'settings';
-const TABS: [Tab, string][] = [['battle', 'Gefecht'], ['yard', 'Werft'], ['paint', 'Anstrich'], ['rank', 'Rangliste'], ['settings', 'Einstellungen']];
+type Tab = 'battle' | 'goals' | 'yard' | 'paint' | 'rank' | 'settings';
+const TABS: [Tab, string][] = [['battle', 'Gefecht'], ['goals', 'Einsätze'], ['yard', 'Werft'], ['paint', 'Anstrich'], ['rank', 'Rangliste'], ['settings', 'Einstellungen']];
 
 /** Kleine Kartenzeichnung direkt aus den Kartendaten. */
 function mapSketch(cv: HTMLCanvasElement, m: MapConfig) {
@@ -36,12 +38,14 @@ export class Menu {
   readonly root: HTMLElement; private tab: Tab = 'battle'; private thumbs: Record<string, string> = {}; private body: HTMLElement;
   onStart: () => void = () => {}; onShip: () => void = () => {}; onSettings: () => void = () => {}; onSound: (k: 'tap' | 'confirm' | 'deny') => void = () => {}; onTab: (t: Tab) => void = () => {};
   constructor(parent: HTMLElement, private p: ProfileStore) {
-    this.root = el(`<div class="menu"><header class="nav"><h1>Breitseite</h1><nav class="glass">${TABS.map(([t, n]) => `<button data-tab="${t}">${n}</button>`).join('')}</nav><div class="purse glass"><span data-league></span><span data-credits></span></div></header><main></main></div>`);
+    this.root = el(`<div class="menu"><header class="nav"><h1>Breitseite</h1><nav class="glass">${TABS.map(([t, n]) => `<button data-tab="${t}" aria-label="${n}">${t === 'settings' ? `<i>${icon('gear', 20)}</i>` : ''}<span>${n}</span></button>`).join('')}</nav><div class="purse glass"><span data-league></span><span data-credits></span></div></header><main></main></div>`);
     this.body = $(this.root, 'main'); parent.append(this.root);
     this.root.addEventListener('click', (e) => this.click(e)); this.root.addEventListener('input', (e) => this.input(e));
   }
   setThumbs(t: Record<string, string>) { this.thumbs = t; this.render(); }
   get hero() { return this.tab === 'battle' || this.tab === 'paint'; }
+  /** Kurze Meldung über dem Menü. */
+  toast(html: string) { const t = el(`<div class="toast glass" role="status">${html}</div>`); this.root.append(t); setTimeout(() => t.classList.add('out'), 6500); setTimeout(() => t.remove(), 7000); }
   show(v: boolean) { this.root.hidden = !v; if (v) this.render(); }
   private get sel() { return this.p.data.selected; }
 
@@ -49,7 +53,7 @@ export class Menu {
     const d = this.p.data, l = leagueOf(d.rank);
     this.root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.tab === this.tab)));
     $(this.root, '[data-league]').innerHTML = `<i style="background:${LEAGUES[l].color}"></i>${LEAGUES[l].name} · ${num(d.rank)}`; $(this.root, '[data-credits]').textContent = `${num(d.credits)} Taler`;
-    this.root.dataset.view = this.tab; this.body.innerHTML = { battle: () => this.battle(), yard: () => this.yard(), paint: () => this.cosmetics(), rank: () => this.ranking(), settings: () => this.settings() }[this.tab]();
+    this.root.dataset.view = this.tab; this.body.innerHTML = { battle: () => this.battle(), goals: () => this.goals(), yard: () => this.yard(), paint: () => this.cosmetics(), rank: () => this.ranking(), settings: () => this.settings() }[this.tab]();
     this.body.querySelectorAll<HTMLCanvasElement>('canvas[data-map]').forEach((c) => mapSketch(c, getMap(c.dataset.map!))); this.body.querySelectorAll<HTMLCanvasElement>('canvas[data-flag]').forEach((c) => drawFlag(c.getContext('2d')!, c.dataset.flag!, c.width, c.height));
     if (this.tab === 'yard') this.links();
     this.onTab(this.tab);
@@ -61,10 +65,20 @@ export class Menu {
       return `<button class="ship glass" data-ship="${s.id}" role="option" aria-selected="${s.id === this.sel}" ${ok ? '' : 'data-locked'}>${this.thumbs[s.id] ? `<img src="${this.thumbs[s.id]}" alt="">` : '<span class="ph"></span>'}<b>${esc(s.name)}</b><small>${ok ? CLASS_NAMES[s.class] : `${icon('lock', 13)} ${num(need)} XP`}</small></button>`;
     }).join('')}</section>`;
   }
+  private tasks() {
+    const g = this.p.data.goals; rollDay(g); const list = tasksOf(g.day || dayKey());
+    return { list: list.map((q) => { const v = Math.min(q.target, g.daily[q.id] ?? 0), ok = v >= q.target; return `<li class="${ok ? 'done' : ''}"><b>${ok ? icon('check', 15) : ''}${esc(q.name)}</b><small>${ok ? 'geschafft' : `${num(v)} von ${num(q.target)}`} · ${num(q.reward)} Taler</small><i><u style="width:${(100 * v) / q.target}%"></u></i></li>`; }).join(''), done: list.filter((q) => (g.daily[q.id] ?? 0) >= q.target).length };
+  }
+  private goals() {
+    const g = this.p.data.goals, t = this.tasks(), open = GOALS.map((q) => ({ q, v: Math.min(q.target, progressOf(g, q.id)), ok: g.done.includes(q.id) })).sort((a, b) => +a.ok - +b.ok || b.v / b.q.target - a.v / a.q.target);
+    return `<div class="goals"><section class="glass box today"><h2>Heutige Einsätze</h2><ul class="tasks">${t.list}</ul><p class="note">${t.done === 3 ? 'Alle geschafft. ' : `Alle drei zusammen bringen ${DAILY_BONUS} Taler extra. `}Um Mitternacht kommen neue Einsätze, verpasste Tage kosten nichts.</p></section>
+      <section class="glass box feats"><header><h2>Erfolge</h2><span>${g.done.length} von ${GOALS.length}</span></header><ul>${open.map(({ q, v, ok }) => `<li class="${ok ? 'done' : ''}"><span class="medal">${icon(ok ? 'check' : 'star', 20)}</span><div><b>${esc(q.name)}</b><small>${esc(q.text)}</small>${q.prize ? `<small class="prize">${ok ? 'Erhalten' : 'Schaltet frei'}: ${esc(q.prize)}</small>` : ''}${!ok && q.target > 1 ? `<i><u style="width:${(100 * v) / q.target}%"></u></i>` : ''}</div><em>${ok ? 'erreicht' : q.target > 1 ? `${num(v)} / ${num(q.target)}` : `${num(q.reward)} Taler`}</em></li>`).join('')}</ul></section></div>`;
+  }
   private battle() {
     const d = this.p.data, s = getShip(this.sel), L = d.last, sp = buildSpec(s.id, this.p.ship(s.id).modules);
     return `<div class="battle"><section class="hero"><p>${CLASS_NAMES[s.class]}</p><h2>${esc(s.name)}</h2><p class="desc">${esc(s.description)}</p>
       <ul class="traits">${s.strengths.map((t) => `<li>${icon('check', 14)}${esc(t)}</li>`).join('')}${s.weaknesses.map((t) => `<li class="weak">${esc(t)}</li>`).join('')}</ul></section>
+      <section class="glass box daily"><h3>Heutige Einsätze</h3><ul class="tasks">${this.tasks().list}</ul></section>
       <aside class="setup"><section class="glass box"><h3>Modus</h3><div class="modes">${MODES.map((m) => `<button data-mode="${m.id}" aria-pressed="${m.id === L.mode}"><b>${m.name}</b><small>${m.text}</small></button>`).join('')}</div></section>
         <section class="glass box"><h3>Einsatzgebiet</h3><div class="maps">${MAPS.map((m) => `<button data-mapid="${m.id}" aria-pressed="${m.id === L.map}"><canvas data-map="${m.id}" width="300" height="190"></canvas><b>${esc(m.name)}</b></button>`).join('')}</div><p class="note">${esc(getMap(L.map).description)}</p></section>
         <section class="glass box line"><div class="seg" role="group" aria-label="Gegnerstärke">${DIFF.map((q) => `<button data-diff="${q.id}" aria-pressed="${q.id === L.difficulty}">${q.name}</button>`).join('')}</div><label>Teamgröße <select id="teamSize" data-team>${[3, 4, 6, 8].map((n) => `<option value="${n}" ${n === L.teamSize ? 'selected' : ''}>${n} gegen ${n}</option>`).join('')}</select></label></section>
@@ -77,7 +91,7 @@ export class Menu {
       m ? f('Geschütze', m.turrets.reduce((n, t) => n + t.barrels, 0) * m.ap.damage, 110000, `${m.turrets.reduce((n, t) => n + t.barrels, 0)} × ${m.caliber} mm`) : f('Flugzeuge', sp.squadrons.reduce((n, q) => n + q.planes, 0), 22, `${sp.squadrons.reduce((n, q) => n + q.planes, 0)}`),
       m ? f('Reichweite', m.range, 14000, `${km(m.range)} km`, bm?.range) : '', m ? f('Nachladen', 1 / m.reload, 0.28, `${dec(m.reload)} s`, bm ? 1 / bm.reload : undefined) : '',
       f('Fahrt', sp.movement.maxSpeedKn, 42, `${Math.round(sp.movement.maxSpeedKn)} kn`, base?.movement.maxSpeedKn), f('Ruder', 1 / sp.movement.rudderShift, 0.4, `${dec(sp.movement.rudderShift)} s`, base ? 1 / base.movement.rudderShift : undefined),
-      sp.torpedoes ? f('Torpedos', sp.torpedoes.launchers.reduce((n, l) => n + l.tubes, 0), 12, `${sp.torpedoes.launchers.reduce((n, l) => n + l.tubes, 0)} Rohre, ${km(sp.torpedoes.range)} km`) : '', f('Flugabwehr', sp.antiAir.dps, 150, num(sp.antiAir.dps), base?.antiAir.dps), f('Tarnung', 14000 - sp.concealment, 10000, `${km(sp.concealment)} km`)].join('');
+      sp.torpedoes ? f('Torpedos', sp.torpedoes.launchers.reduce((n, l) => n + l.tubes, 0), 12, `${sp.torpedoes.launchers.reduce((n, l) => n + l.tubes, 0)} Rohre, ${km(sp.torpedoes.range)} km`) : '', sp.mines ? f('Minen', sp.mines.count * sp.mines.charges, 12, `${sp.mines.charges} × ${sp.mines.count} Stück`) : '', f('Flugabwehr', sp.antiAir.dps, 150, num(sp.antiAir.dps), base?.antiAir.dps), f('Tarnung', 14000 - sp.concealment, 10000, `${km(sp.concealment)} km`)].join('');
   }
   private yard() {
     const id = this.sel, p = this.p.ship(id), s = getShip(id), base = buildSpec(id, []), sp = buildSpec(id, p.modules);
@@ -92,9 +106,9 @@ export class Menu {
     svg.innerHTML = RESEARCH.nodes.flatMap((n) => n.requires.map((q) => { const a = at(q), b = at(n.id), x1 = a.x + a.width / 2 - r.x, y1 = a.bottom - r.y, x2 = b.x + b.width / 2 - r.x, y2 = b.y - r.y, m = (y1 + y2) / 2; return `<path d="M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}" class="${own.includes(q) ? 'on' : ''}"/>`; })).join('');
   }
   private cosmetics() {
-    const p = this.p.ship(this.sel), tile = (kind: 'paint' | 'flag', id: string, name: string, cost: number, league: number, art: string) => { const st = this.p.cosmeticState(kind, id), on = p[kind] === id; return `<button class="swatch ${st}" data-cos="${kind}:${id}" aria-pressed="${on}">${art}<b>${esc(name)}</b><small>${on ? 'angebracht' : st === 'owned' ? 'im Besitz' : st === 'locked' ? `ab ${LEAGUES[league].name}` : `${num(cost)} Taler`}</small></button>`; };
+    const p = this.p.ship(this.sel), tile = (kind: 'paint' | 'flag', id: string, name: string, cost: number, league: number, art: string, goal?: string) => { const st = this.p.cosmeticState(kind, id), on = p[kind] === id; return `<button class="swatch ${st}" data-cos="${kind}:${id}" aria-pressed="${on}">${art}<b>${esc(name)}</b><small>${on ? 'angebracht' : st === 'owned' ? 'im Besitz' : st === 'locked' ? (goal ? `Erfolg ${esc(GOALS.find((q) => q.id === goal)!.name)}` : `ab ${LEAGUES[league].name}`) : `${num(cost)} Taler`}</small></button>`; };
     const bg = (a: string, b: string, n: number) => (n === 0 ? `linear-gradient(${a} 60%,${b})` : n === 2 ? `repeating-linear-gradient(60deg,${a} 0 11px,${b} 11px 22px)` : n === 3 ? `linear-gradient(105deg,${a} 40%,${b} 40% 50%,${a} 50% 56%,${b} 56% 66%,${a} 66%)` : n === 4 ? `radial-gradient(circle at 20% 120%,${b} 38%,transparent 39%),radial-gradient(circle at 75% 130%,${b} 48%,transparent 49%),${a}` : `linear-gradient(125deg,${a} 32%,${b} 32% 52%,${a} 52% 70%,${b} 70%)`);
-    return `<div class="paint"><section class="glass box"><h2>Anstrich</h2><div class="swatches">${PAINTS.map((q) => tile('paint', q.id, q.name, q.cost, q.league, `<span class="chip" style="background:${bg(q.base, q.secondary, q.pattern)}"></span>`)).join('')}</div><h2>Flagge</h2><div class="swatches">${FLAGS.map((q) => tile('flag', q.id, q.name, q.cost, q.league, `<canvas data-flag="${q.id}" width="160" height="96"></canvas>`)).join('')}</div><p class="note">Anstriche und Flaggen verändern nur das Aussehen.</p></section>${this.shipRow()}</div>`;
+    return `<div class="paint"><section class="glass box"><h2>Anstrich</h2><div class="swatches">${PAINTS.map((q) => tile('paint', q.id, q.name, q.cost, q.league, `<span class="chip" style="background:${bg(q.base, q.secondary, q.pattern)}"></span>`, q.goal)).join('')}</div><h2>Flagge</h2><div class="swatches">${FLAGS.map((q) => tile('flag', q.id, q.name, q.cost, q.league, `<canvas data-flag="${q.id}" width="160" height="96"></canvas>`, q.goal)).join('')}</div><p class="note">Anstriche und Flaggen verändern nur das Aussehen.</p></section>${this.shipRow()}</div>`;
   }
   private ranking() {
     const d = this.p.data, t = d.totals, l = leagueOf(d.rank), nx = LEAGUES[l + 1], board = this.p.leaderboard(), me = board.findIndex((e) => e.me), vis = board.filter((_, i) => i < 5 || Math.abs(i - me) < 4);
@@ -107,7 +121,7 @@ export class Menu {
   settings(inGame = false) {
     const s = this.p.data.settings, sw = (k: string, n: string, t: string, v: boolean) => `<label class="opt"><span><b>${n}</b><small>${t}</small></span><input type="checkbox" id="set-${k}" data-set="${k}" ${v ? 'checked' : ''}></label>`, rg = (k: string, n: string, v: number, a: number, b: number) => `<label class="opt"><span><b>${n}</b></span><input type="range" id="set-${k}" data-set="${k}" min="${a}" max="${b}" step="0.05" value="${v}"></label>`;
     return `<div class="settings"><section class="glass box"><h2>Grafik</h2><div class="opt"><span><b>Qualität</b><small>${['Für schwache Geräte: kein Schatten, wenig Partikel', 'Ausgewogen, für Tablets und ältere Laptops', 'Schatten, Leuchten, volle Wasserdetails', 'Höchste Auflösung und Partikeldichte'][s.quality]}</small></span><div class="seg">${QUALITY_NAMES.map((n, i) => `<button data-q="${i}" aria-pressed="${i === s.quality}">${n}</button>`).join('')}</div></div>${sw('adaptive', 'Dynamische Auflösung', 'Senkt die Auflösung, wenn die Bildrate fällt', s.adaptive)}${sw('shake', 'Kameraerschütterung', 'Salven und Treffer bewegen die Kamera', s.shake)}</section>
-      <section class="glass box"><h2>Steuerung und Ton</h2>${rg('volume', 'Lautstärke', s.volume, 0, 1)}${rg('sensitivity', 'Empfindlichkeit', s.sensitivity, 0.3, 2.5)}${sw('rangeAssist', 'Entfernungshilfe', 'Stellt die Entfernung am erfassten Ziel nach, der seitliche Vorhalt bleibt dir überlassen', s.rangeAssist)}${sw('invertY', 'Vertikale umkehren', 'Maus nach oben verkürzt die Entfernung', s.invertY)}</section>
+      <section class="glass box"><h2>Steuerung und Ton</h2>${rg('volume', 'Lautstärke', s.volume, 0, 1)}${rg('music', 'Musik', s.music, 0, 1)}${'vibrate' in navigator && matchMedia('(pointer: coarse)').matches ? sw('haptics', 'Vibration', 'Spürbare Treffer und Salven auf dem Handy', s.haptics) : ''}${rg('sensitivity', 'Empfindlichkeit', s.sensitivity, 0.3, 2.5)}${sw('rangeAssist', 'Entfernungshilfe', 'Stellt die Entfernung am erfassten Ziel nach, der seitliche Vorhalt bleibt dir überlassen', s.rangeAssist)}${sw('invertY', 'Vertikale umkehren', 'Maus nach oben verkürzt die Entfernung', s.invertY)}</section>
       <section class="glass box keys"><h2>Touch</h2><dl>${TOUCH_HELP.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl></section>
       <section class="glass box keys"><h2>Tasten</h2><dl>${KEY_HELP.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('')}</dl><p class="note">Gamepad: linker Stick Ruder, Steuerkreuz Fahrt, rechter Stick zielen, RT feuern, LT Geschützansicht, A Fähigkeit, B Schadensabwehr, X Waffe, Y Kamera.</p></section>${inGame ? '' : '<section class="glass box"><h2>Spielstand</h2><label class="opt"><span><b>Kapitänsname</b><small>Steht im Gefecht und in der Rangliste</small></span><input type="text" id="set-name" data-name maxlength="18" value="${esc(this.p.data.name)}"></label><div class="opt"><span><b>Zurücksetzen</b><small>Löscht Fortschritt, Module und Rang in diesem Browser</small></span><button class="btn small ghost" data-reset>Zurücksetzen</button></div></section>'}</div>`;
   }
@@ -135,8 +149,8 @@ export class Menu {
 /** Abschlussbild mit Belohnungen. */
 export function resultScreen(w: World, r: Rewards | null, result: 'win' | 'loss' | 'draw'): HTMLElement {
   const s = w.player!, t = s.stats, stat = (n: string, v: string) => `<div><b>${v}</b><span>${n}</span></div>`, dl = r ? r.rankAfter - r.rankBefore : 0;
-  return el(`<div class="overlay"><div class="result glass ${result}"><header><h2>${{ win: 'Sieg', loss: 'Niederlage', draw: 'Unentschieden' }[result]}</h2><p>${esc(w.over!.reason)}. Endstand ${num(w.mode.score[0])} zu ${num(w.mode.score[1])} nach ${clock(w.time)} Minuten.</p></header>
-    <div class="stats">${stat('Schaden', num(t.damage))}${stat('Versenkt', String(t.sinks))}${stat('Trefferquote', t.shots ? `${Math.round((100 * t.hits) / t.shots)} %` : 'keine')}${stat('Zitadellen', String(t.citadels))}${stat('Torpedotreffer', String(t.torpedoHits))}${stat('Überlebenszeit', clock(t.aliveTime / (t.deaths + 1)))}</div>
-    ${r ? `<div class="gain"><ul>${r.parts.map((p) => `<li><span>${p.label}</span><b>+${num(p.xp)}</b></li>`).join('')}</ul><div class="sum"><b>+${num(r.xp)} XP</b><span>+${num(r.credits)} Taler</span><span class="${dl < 0 ? 'neg' : ''}">${LEAGUES[leagueOf(r.rankAfter)].name}, ${dl >= 0 ? '+' : '−'}${Math.abs(dl)} Rangpunkte</span>${leagueOf(r.rankAfter) > leagueOf(r.rankBefore) ? `<strong>Aufstieg in ${LEAGUES[leagueOf(r.rankAfter)].name}</strong>` : ''}${r.unlocked.map((id) => `<strong>${esc(getShip(id).name)} freigeschaltet</strong>`).join('')}</div></div>` : ''}
+  return el(`<div class="overlay"><div class="result glass ${result}"><header><h2>${{ win: 'Sieg', loss: 'Niederlage', draw: 'Unentschieden' }[result]}</h2><p>${esc(w.over!.reason)}. ${w.mode.waves ? `${w.mode.repelled} von ${w.mode.waves} Wellen abgewehrt, ${w.mode.guard.filter((q) => q.alive).length} von ${w.mode.guard.length} Versorgern gerettet.` : `Endstand ${num(w.mode.score[0])} zu ${num(w.mode.score[1])} nach ${clock(Math.min(w.duration, w.endedAt || w.time))} Minuten.`}</p></header>
+    <div class="stats">${stat('Schaden', num(t.damage))}${stat('Versenkt', String(t.sinks))}${stat('Trefferquote', t.shots ? `${Math.round((100 * t.hits) / t.shots)} %` : 'keine')}${stat('Zitadellen', String(t.citadels))}${s.spec.mines ? stat('Minentreffer', String(t.mineHits)) : stat('Torpedotreffer', String(t.torpedoHits))}${stat('Überlebenszeit', clock(t.aliveTime / (t.deaths + 1)))}</div>
+    ${r ? `<div class="gain"><ul>${r.parts.map((p) => `<li><span>${p.label}</span><b>+${num(p.xp)}</b></li>`).join('')}</ul><div class="sum"><b>+${num(r.xp)} XP</b><span>+${num(r.credits)} Taler</span><span class="${dl < 0 ? 'neg' : ''}">${LEAGUES[leagueOf(r.rankAfter)].name}, ${dl >= 0 ? '+' : '−'}${Math.abs(dl)} Rangpunkte</span>${leagueOf(r.rankAfter) > leagueOf(r.rankBefore) ? `<strong>Aufstieg in ${LEAGUES[leagueOf(r.rankAfter)].name}</strong>` : ''}${r.unlocked.map((id) => `<strong>${esc(getShip(id).name)} freigeschaltet</strong>`).join('')}</div></div>${r.news.length ? `<ul class="news">${r.news.map((n) => `<li>${icon(n.daily ? 'check' : 'star', 18)}<span><b>${esc(n.name)}</b><small>${n.daily ? 'Tageseinsatz' : 'Erfolg'}${n.prize ? `, ${esc(n.prize)} freigeschaltet` : ''}</small></span><em>+${num(n.reward)} Taler</em></li>`).join('')}</ul>` : ''}` : ''}
     <div class="scroll">${scoreTable(w, s)}</div><footer><button class="btn ghost" data-r="home">Zum Hafen</button><button class="btn" data-r="again">Nächstes Gefecht</button></footer></div></div>`);
 }

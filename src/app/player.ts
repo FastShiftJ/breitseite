@@ -17,6 +17,7 @@ export class PlayerController {
   target: Ship | null = null; manual = false;
   /** Vorhaltepunkt des Ziels, wie ihn die Feuerleitung sieht. */
   lead: { x: number; z: number; time: number; dist: number } | null = null;
+  /** Vorhaltepunkt für Torpedos oder Minen. */
   torpLead: { x: number; z: number } | null = null;
   drift = { side: 0, along: 0 };
   squad: Squadron | null = null; private squadExit = 0; private wantSquad: SquadronType | null = null;
@@ -29,7 +30,7 @@ export class PlayerController {
 
   action(a: Action): boolean {
     const s = this.ship, cv = s.spec.squadrons.length > 0;
-    const pickWeapon = (i: number) => { if (cv) this.launch(s.spec.squadrons[i]?.type); else if (i === 2) { if (s.spec.torpedoes) this.weapon = 'torpedo'; } else this.weapon = i ? 'he' : 'ap'; };
+    const pickWeapon = (i: number) => { if (cv) this.launch(s.spec.squadrons[i]?.type); else if (i === 2) { if (s.spec.torpedoes || s.spec.mines) this.weapon = 'torpedo'; } else this.weapon = i ? 'he' : 'ap'; };
     switch (a) {
       case 'throttleUp': if (!this.squad) this.step = Math.min(5, this.step + 1); return true;
       case 'throttleDown': if (!this.squad) this.step = Math.max(0, this.step - 1); return true;
@@ -38,7 +39,7 @@ export class PlayerController {
       case 'weapon1': pickWeapon(0); return true;
       case 'weapon2': pickWeapon(1); return true;
       case 'weapon3': pickWeapon(2); return true;
-      case 'nextWeapon': if (cv) { const q = s.spec.squadrons.find((k) => s.hangar[k.type].ready); if (q) this.launch(q.type); } else this.weapon = this.weapon === 'ap' ? 'he' : this.weapon === 'he' && s.spec.torpedoes ? 'torpedo' : 'ap'; return true;
+      case 'nextWeapon': if (cv) { const q = s.spec.squadrons.find((k) => s.hangar[k.type].ready); if (q) this.launch(q.type); } else this.weapon = this.weapon === 'ap' ? 'he' : this.weapon === 'he' && (s.spec.torpedoes || s.spec.mines) ? 'torpedo' : 'ap'; return true;
       case 'recall': if (this.squad && s.cmd.squad) { s.cmd.squad.recall = true; this.squadExit = 0.3; } return true;
       case 'camera': if (!this.squad) this.rig.setMode(this.rig.mode === 'chase' ? 'bridge' : this.rig.mode === 'bridge' ? 'gun' : 'chase'); return true;
       case 'gunView': if (!this.squad) this.rig.setMode(this.rig.mode === 'gun' ? 'chase' : 'gun'); return true;
@@ -95,6 +96,9 @@ export class PlayerController {
     this.fly(dt, edge, i.boost);
   }
 
+  /** Wo der Gegner ist, wenn die Sperre liegt und scharf ist. */
+  private mineLead(t: Ship) { const k = this.w.mineTarget(this.ship, t.x, t.z).time + BALANCE.mine.arming + 3; return { x: t.x + t.vx * k, z: t.z + t.vz * k }; }
+
   private fly(dt: number, attack: boolean, boost: boolean) {
     const c = this.ship.cmd;
     if (this.wantSquad && !this.squad) {
@@ -127,6 +131,6 @@ export class PlayerController {
       const [wx, wz] = windDrift(W.windX, W.windZ, l.time); this.drift = { side: wx * Math.cos(b) + wz * Math.sin(b), along: wx * dirX(b) + wz * dirZ(b) };
       if (this.set.rangeAssist && this.quiet > 0.9 && !A.lift && Math.abs(wrap(bearing(s.x, s.z, l.x, l.z) - A.yaw)) < 0.12) A.range = damp(A.range, clamp(this.lead.dist, 350, this.maxRange), 4, dt);
     } else this.lead = null;
-    const T = s.spec.torpedoes; this.torpLead = T ? intercept(s.x, s.z, t.x, t.z, t.vx, t.vz, T.speedKn * BALANCE.movement.knotsToMs) : null;
+    const T = s.spec.torpedoes; this.torpLead = T ? intercept(s.x, s.z, t.x, t.z, t.vx, t.vz, T.speedKn * BALANCE.movement.knotsToMs) : s.spec.mines ? this.mineLead(t) : null;
   }
 }

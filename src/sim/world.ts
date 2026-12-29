@@ -1,14 +1,14 @@
 import { BALANCE, type Difficulty, type ModeId } from '../config/balancing';
 import { buildSpec, getMap, RESEARCH, SHIPS } from '../config/registry';
 import type { MapConfig, ShipClass } from '../config/types';
-import { DEG, approach, bearing, clamp, dirX, dirZ, dist2, wrap, type Vec3 } from '../core/math';
+import { DEG, approach, bearing, clamp, dirX, dirZ, dist2, smooth, wrap, type Vec3 } from '../core/math';
 import { Rng } from '../core/rng';
 import { createWaves, seaScale, waveHeight, type Wave } from '../core/waves';
 import { halfBreadth } from '../core/hull';
 import { leadPoint, muzzleSpeed, shellPosition, shellVelocity, solveElevation } from './ballistics';
 import { BotBrain } from './ai/bot';
 import { judgeShell, traceShip, zoneAt, type Impact } from './damage';
-import { Ship, type Ammo, type Bomb, type Shell, type SimEvent, type Smoke, type Squadron, type Team, type Torpedo } from './entities';
+import { Ship, type Ammo, type Bomb, type Mine, type Shell, type Strike, type SimEvent, type Smoke, type Squadron, type Team, type Torpedo } from './entities';
 import { createMode, type Mode } from './modes';
 import { NavGrid } from './nav';
 import { updateSquadrons } from './squadrons';
@@ -45,6 +45,13 @@ export class World {
   squadrons: Squadron[] = [];
   smokes: Smoke[] = [];
   bombs: Bomb[] = [];
+  mines: Mine[] = [];
+  strikes: Strike[] = [];
+  /** Zeitpunkt des Abpfiffs. */
+  endedAt = 0;
+  /** Restzeit, in der ein Blitz Schiffe um seinen Einschlagort aufdeckt. */
+  flash = { t: 0, x: 0, z: 0 };
+  private nextBolt = 6;
   player: Ship | null = null;
   events: SimEvent[] = [];
   over: { winner: Team | -1; reason: string } | null = null;
@@ -100,22 +107,56 @@ export class World {
         this.ships.push(s);
         this.brains.set(s, new BotBrain(this, s));
       }
+      if (mode === 'defense') continue;
       const base = buildSpec('frachter', []), freighter = { ...base, durability: { ...base.durability, hp: Math.round(base.durability.hp * (BALANCE.match.convoyHull[this.map.id] ?? 1)) } };
       if (mode === 'convoy' && team === 0) for (let i = 0; i < BALANCE.match.convoyShips; i++) {
         this.ships.push(new Ship(this.newId(), `Frachter ${i + 1}`, 0, freighter, true, { paint: 'werft', flag: 'signal' }));
       }
     }
-    for (const s of this.ships) this.placeAtSpawn(s);
+    if (mode === 'defense') this.setupWaves(names, modules, byClass);
+    for (const s of this.ships) if (s.deployed && s.spec.class !== 'freighter') this.placeAtSpawn(s);
+  }
+
+  /** Hafen verteidigen: Versorger vor Anker und alle Angriffswellen, die später eintreffen. */
+  private setupWaves(names: string[], modules: string[], byClass: (c: ShipClass) => typeof SHIPS) {
+    const D = BALANCE.defense, B = BALANCE.boss, n = this.config.teamSize;
+    // Gegner aus der normalen Aufstellung gibt es hier nicht
+    this.ships = this.ships.filter((s) => s.team === 0); for (const s of this.brains.keys()) if (s.team === 1) this.brains.delete(s);
+    const guard = buildSpec('frachter', []); guard.durability.hp = Math.round(guard.durability.hp * D.guardHull);
+    this.map.anchorage.forEach(([x, z, h], i) => { const s = new Ship(this.newId(), `Versorger ${i + 1}`, 0, guard, true, { paint: 'werft', flag: 'signal' }); s.reset(x, z, h * DEG); this.ships.push(s); });
+    const order: ShipClass[][] = [['destroyer', 'cruiser'], ['cruiser', 'destroyer', 'cruiser'], ['battleship', 'destroyer', 'cruiser'], ['battleship', 'cruiser', 'destroyer', 'cruiser'], ['destroyer', 'cruiser']];
+    const foe = this.map.spawns[1], own = this.map.spawns[0], look = bearing(foe.x, foe.z, own.x, own.z);
+    D.waves.forEach((share, w) => {
+      const last = w === D.waves.length - 1, count = Math.max(last ? 1 : 2, Math.round(n * share)), list: string[] = Array.from({ length: count }, (_, i) => this.rng.pick(byClass(order[w][i % order[w].length])).id);
+      if (last) list.unshift('leviathan');
+      list.forEach((id, i) => {
+        const spec = buildSpec(id, id === 'leviathan' ? [] : modules); if (spec.boss) spec.durability.hp = Math.round(spec.durability.hp * (B.hpBase + B.hpPerShip * n));
+        const s = new Ship(this.newId(), spec.boss ? 'Leviathan' : names.pop() ?? `Angreifer ${i + 1}`, 1, spec, true, { paint: spec.boss ? 'glut' : this.rng.pick(['sturm', 'splitter', 'baltic']), flag: spec.boss ? 'admiral' : 'kompass' });
+        const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 520;
+        let x = foe.x * 0.72 + Math.cos(look) * off, z = foe.z * 0.72 + Math.sin(look) * off;
+        for (let k = 0; k < 40 && this.nav.isBlocked(x, z); k++) { x += (foe.x - x) * 0.15; z += (foe.z - z) * 0.15; }
+        s.reset(x, z, look); s.wave = w + 1; s.deployed = s.alive = false; s.visible = [false, true]; this.ships.push(s); this.brains.set(s, new BotBrain(this, s));
+      });
+    });
+  }
+
+  /** Lässt ein vorbereitetes Schiff der Angriffswelle ins Gebiet einlaufen. */
+  deploy(s: Ship) {
+    s.reset(s.x, s.z, s.heading); s.deployed = true; s.cmd.throttle = 1; s.speed = s.maxSpeed * 0.7;
+    s.cmd.aimX = s.x + dirX(s.heading) * 4000; s.cmd.aimZ = s.z + dirZ(s.heading) * 4000;
+    this.emit({ type: 'respawn', ship: s });
   }
 
   placeAtSpawn(s: Ship) {
-    const mates = this.ships.filter((o) => o.team === s.team && o.spec.class !== 'freighter');
+    const mates = this.ships.filter((o) => o.team === s.team && o.deployed && o.spec.class !== 'freighter');
     const i = mates.indexOf(s), sp = this.map.spawns[s.team], h = sp.heading * DEG;
     const gap = Math.min(560, (this.map.size * 1.1) / Math.max(1, mates.length));
     let off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * gap;
     const back = s.spec.class === 'carrier' ? -450 : s.spec.class === 'destroyer' ? 350 : 0;
     if (this.config.mode === 'convoy' && s.team === 0) off *= 0.8;
     let x = sp.x + Math.cos(h) * off + dirX(h) * back, z = sp.z + Math.sin(h) * off + dirZ(h) * back;
+    // Verteidiger liegen vor den Versorgern
+    if (this.config.mode === 'defense') { x += dirX(h) * 1700; z += dirZ(h) * 1700; }
     if (this.config.mode === 'duel') { x = sp.x * 0.7; z = sp.z * 0.7; }
     for (let k = 0; k < 40 && this.nav.isBlocked(x, z); k++) { x += (sp.x - x) * 0.15; z += (sp.z - z) * 0.15; }
     s.reset(x, z, h);
@@ -130,6 +171,7 @@ export class World {
     if (this.over) return;
     this.time += dt;
     this.weather.update(this.time / this.duration);
+    this.updateStorm(dt);
     for (const [s, b] of this.brains) if (s.alive) b.update(dt);
     for (const s of this.ships) {
       if (!s.alive) {
@@ -144,16 +186,27 @@ export class World {
     this.collideShips(dt);
     this.updateShells(dt);
     this.updateTorpedoes(dt);
+    this.updateMines(dt);
+    this.updateStrikes(dt);
     updateSquadrons(this, dt);
     this.updateBombs(dt);
     for (const k of this.smokes) k.age += dt;
     this.smokes = this.smokes.filter((k) => k.age < BALANCE.smoke.life);
-    if ((this.spotTimer -= dt) <= 0) { this.spotTimer = 0.25; this.updateSpotting(); }
+    if ((this.spotTimer -= dt) <= 0) { this.spotTimer = 0.25; this.updateSpotting(); if (this.mines.length) this.spotMines(); }
     this.mode.update(dt);
+  }
+
+  /** Nach dem Abpfiff läuft die Welt aus: Schiffe gleiten, Granaten fallen, aber nichts zählt mehr. */
+  coast(dt: number = BALANCE.tick) {
+    this.time += dt;
+    for (const s of this.ships) if (s.alive) this.moveShip(s, dt);
+    this.updateShells(dt); this.updateTorpedoes(dt); updateSquadrons(this, dt); this.updateBombs(dt);
+    for (const k of this.smokes) k.age += dt;
   }
 
   finish(winner: Team | -1, reason: string) {
     if (this.over) return;
+    this.endedAt = this.time;
     this.over = { winner, reason };
     this.emit({ type: 'end', winner, reason });
   }
@@ -183,7 +236,14 @@ export class World {
   safeHeading(s: Ship, want: number): number {
     const look = 260 + Math.abs(s.speed) * 9, v = Math.max(5, Math.abs(s.speed));
     const near = this.ships.filter((o) => o !== s && o.alive && dist2(s.x, s.z, o.x, o.z) < s.radius + o.radius + 900);
+    // Bots übersehen je nach Stärke einzelne Minen, der Autopilot des Spielers keine
+    const care = s.isBot ? BALANCE.ai[this.config.difficulty].evade * 55 : 100;
+    const danger = this.mines.filter((m) => m.spotted && m.owner.team !== s.team && (m.id * 37 + s.id * 17) % 100 < care && dist2(s.x, s.z, m.x, m.z) < s.radius + look + 200);
     const free = (h: number) => {
+      for (const m of danger) {
+        const rx = m.x - s.x, rz = m.z - s.z, al = rx * dirX(h) + rz * dirZ(h);
+        if (al > 0 && al < s.radius + look && Math.abs(rx * Math.cos(h) + rz * Math.sin(h)) < s.spec.hull.beam * 0.5 + 55) return false;
+      }
       for (const o of near) {
         // Engste Annäherung bei gleichbleibender Fahrt; bei bereits engem Abstand zählt nur, dass er wächst
         const rx = o.x - s.x, rz = o.z - s.z, vx = o.vx - dirX(h) * v, vz = o.vz - dirZ(h) * v, t = clamp(-(rx * vx + rz * vz) / (vx * vx + vz * vz + 0.01), 0, 45);
@@ -217,6 +277,9 @@ export class World {
     let vmax = s.maxSpeed * (1 - M.seaSpeedLoss * this.weather.sea);
     if (s.engineHit > 0) vmax *= BALANCE.effects.engineSpeed;
     vmax *= 1 - BALANCE.effects.floodSpeedLoss * s.floods.length;
+    const over = s.abilityActive > 0 && s.spec.ability.type === 'overdrive';
+    if (over) vmax *= 1 + s.spec.ability.power;
+    if (s.spec.boss) vmax *= BALANCE.boss.speed[s.phase];
     if (Math.max(Math.abs(s.x), Math.abs(s.z)) > this.map.size) {
       // Gebietsgrenze: Fahrt bricht ein, das Schiff wird sanft zurückgedreht.
       vmax *= 0.45;
@@ -224,7 +287,7 @@ export class World {
     }
     let target = throttle * vmax * (throttle < 0 ? M.reverseFactor : 1);
     target *= 1 - M.turnSpeedLoss * Math.abs(s.rudder);
-    const a = vmax / m.accelTime;
+    const a = (vmax / m.accelTime) * (over ? 2.2 : 1);
     s.speed += clamp((target - s.speed) * 0.35, -a * 1.5, a * 1.5) * dt;
 
     const wantYaw = (s.rudder * s.speed) / m.turnRadius;
@@ -314,8 +377,9 @@ export class World {
     s.immune = Math.max(0, s.immune - dt);
     s.rudderJam = Math.max(0, s.rudderJam - dt); s.engineHit = Math.max(0, s.engineHit - dt);
     s.dcCooldown = Math.max(0, s.dcCooldown - dt); s.abilityCooldown = Math.max(0, s.abilityCooldown - dt);
-    for (const f of s.fires) { f.t -= dt; this.damage(s, s.maxHp * E.fireDps * dt, f.owner, true); if (!s.alive) return; }
-    for (const f of s.floods) { f.t -= dt; this.damage(s, s.maxHp * E.floodDps * dt, f.owner, true); if (!s.alive) return; }
+    const dot = s.maxHp * dt * (s.spec.boss ? BALANCE.boss.dotFactor : 1);
+    for (const f of s.fires) { f.t -= dt; this.damage(s, E.fireDps * dot, f.owner, true); if (!s.alive) return; }
+    for (const f of s.floods) { f.t -= dt; this.damage(s, E.floodDps * dot, f.owner, true); if (!s.alive) return; }
     s.fires = s.fires.filter((f) => f.t > 0); s.floods = s.floods.filter((f) => f.t > 0);
 
     if (c.damageControl) {
@@ -353,7 +417,7 @@ export class World {
 
   /** Zieht Struktur ab, führt Statistik und löst das Versenken aus. */
   damage(s: Ship, amount: number, by: Ship | null, overTime: boolean) {
-    if (!s.alive || amount <= 0) return 0;
+    if (!s.alive || amount <= 0 || this.over) return 0;
     if (by?.isBot && !s.isBot) amount *= BALANCE.ai[this.config.difficulty].damageTaken;
     const d = Math.min(s.hp, amount);
     s.hp -= d; s.stats.damageTaken += d;
@@ -366,10 +430,10 @@ export class World {
   private sink(s: Ship, by: Ship | null) {
     s.alive = false; s.hp = 0; s.stats.deaths++;
     s.fires = []; s.floods = [];
-    if (by && by.team !== s.team) by.stats.sinks++;
+    if (by && by.team !== s.team) { by.stats.sinks++; if (s.spec.boss) by.stats.bossSinks++; }
     this.emit({ type: 'sunk', ship: s, by });
     this.mode.onSunk(s, by);
-    if (this.mode.respawns(s)) s.respawnIn = this.config.mode === 'convoy' && s.team === 1 ? BALANCE.match.convoyAttackerDelay : BALANCE.match.respawnDelay;
+    if (this.mode.respawns(s)) s.respawnIn = this.config.mode === 'convoy' && s.team === 1 ? BALANCE.match.convoyAttackerDelay : this.config.mode === 'defense' && s.isBot ? BALANCE.defense.allyDelay : BALANCE.match.respawnDelay;
   }
 
   addFire(s: Ship, by: Ship | null, along: number, chance: number) {
@@ -410,6 +474,7 @@ export class World {
       });
     }
     if (s.spec.secondary) this.fireSecondaries(s, dt);
+    if (s.spec.mines) this.layMines(s, dt);
     if (s.spec.torpedoes) {
       for (const l of s.launchers) l.reload = Math.max(0, l.reload - dt);
       if (c.torpedo) { c.torpedo = false; this.fireTorpedoes(s, bearing(s.x, s.z, c.aimX, c.aimZ)); }
@@ -421,10 +486,11 @@ export class World {
     t.reload = g.reload;
     const base = s.turretWorld(i, { x: 0, y: 0, z: 0 }), dir = s.turretBearing(i), W = this.weather;
     const spread = (Math.max(d, B.minDispersionRange) / 10000) * (1 + W.rain * B.rainDispersion + W.sea * B.seaDispersion);
+    const roll = 1 + B.rollDispersion * this.rollPenalty(s), disp = [g.dispersion[0] * roll, g.dispersion[1] * roll];
     const len = g.caliber * 0.045, pos: Vec3[] = [];
     let sol = solveElevation(d, 3 - base.y, v0);
     for (let k = 0; k < tc.barrels; k++) {
-      const lat = this.rng.gauss() * g.dispersion[0] * spread, lon = this.rng.gauss() * g.dispersion[1] * spread;
+      const lat = this.rng.gauss() * disp[0] * spread, lon = this.rng.gauss() * disp[1] * spread;
       sol = solveElevation(Math.max(200, d + lon), 3 - base.y, v0);
       const h = dir + Math.atan2(lat, d), ce = Math.cos(sol.elevation), off = (k - (tc.barrels - 1) / 2) * g.caliber * 0.0075;
       const o = { x: base.x + dirX(dir) * len + Math.cos(dir) * off, y: base.y + Math.sin(sol.elevation) * len, z: base.z + dirZ(dir) * len + Math.sin(dir) * off };
@@ -469,6 +535,92 @@ export class World {
       });
       this.emit({ type: 'secondary', ship: s, x: o.x, y: o.y, z: o.z, caliber: q.caliber });
     }
+  }
+
+  /** 0 = Schiff liegt waagerecht, 1 = volle Krängung. Zählt nur bei schwerem Sturm. */
+  rollPenalty(s: Ship) {
+    const B = BALANCE.ballistics, k = smooth(B.rollSea[0], B.rollSea[1], this.weather.sea);
+    return k && k * clamp((Math.abs(s.roll) - B.rollFree) / (B.rollFull - B.rollFree), 0, 1);
+  }
+
+  // ---------------------------------------------------------------- Minen
+
+  /** Mitte und Flugzeit einer Sperre, die auf (x, z) gezielt wird; die Wurfweite begrenzt den Punkt. */
+  mineTarget(s: Ship, x: number, z: number) {
+    const B = BALANCE.mine, h = bearing(s.x, s.z, x, z), d = clamp(dist2(s.x, s.z, x, z), B.minRange, s.spec.mines!.range);
+    return { x: s.x + dirX(h) * d, z: s.z + dirZ(h) * d, heading: h, dist: d, time: B.flightBase + d / B.flightSpeed };
+  }
+
+  private layMines(s: Ship, dt: number) {
+    const M = s.spec.mines!, q = s.mines, B = BALANCE.mine;
+    if (q.charges < M.charges) { if ((q.reload -= dt) <= 0) { q.charges++; q.reload = q.charges < M.charges ? M.reload : 0; } }
+    if (s.cmd.torpedo) {
+      s.cmd.torpedo = false;
+      if (q.charges > 0 && !q.queue) { if (q.charges === M.charges) q.reload = M.reload; q.charges--; q.queue = M.count; q.next = 0; const t = this.mineTarget(s, s.cmd.aimX, s.cmd.aimZ); q.x = t.x; q.z = t.z; }
+    }
+    if (!q.queue || (q.next -= dt) > 0) return;
+    q.queue--; q.next = B.interval;
+    const t = this.mineTarget(s, q.x, q.z), off = (q.queue - (M.count - 1) / 2) * M.spacing, R = this.rng;
+    const x = q.x + Math.cos(t.heading) * off + R.gauss() * 9, z = q.z + Math.sin(t.heading) * off + R.gauss() * 9, p = s.toWorld(-s.radius * 0.62, 8, 0, { x: 0, y: 0, z: 0 });
+    this.emit({ type: 'mineLaunch', ship: s, x: p.x, y: p.y, z: p.z, dirX: dirX(t.heading), dirZ: dirZ(t.heading) });
+    const own = this.mines.filter((m) => m.owner === s); if (own.length >= B.max) own[0].dead = true;
+    this.mines.push({ id: this.newId(), owner: s, x, z, fx: p.x, fz: p.z, fly: t.time, age: -t.time, spotted: false, dead: false });
+  }
+
+  private updateMines(dt: number) {
+    if (!this.mines.length) return;
+    const B = BALANCE.mine;
+    for (const m of this.mines) {
+      const was = m.age; if (m.dead || (m.age += dt) > B.life) { m.dead = true; continue; }
+      if (was < 0 && m.age >= 0) { if (this.terrain.height(m.x, m.z) > -3) { m.dead = true; this.emit({ type: 'ground', x: m.x, y: Math.max(1, this.terrain.height(m.x, m.z)), z: m.z, caliber: 150 }); continue; } this.emit({ type: 'mineDrop', ship: m.owner, x: m.x, z: m.z }); }
+      if (m.age < B.arming) continue;
+      for (const e of this.ships) {
+        if (!e.alive || e.team === m.owner.team) continue;
+        const dx = m.x - e.x, dz = m.z - e.z, L2 = e.radius;
+        if (Math.abs(dx) > L2 + B.pull || Math.abs(dz) > L2 + B.pull) continue;
+        const s = Math.sin(e.heading), c = Math.cos(e.heading), al = dx * s - dz * c, si = dx * c + dz * s, u = al / L2, gap = Math.abs(si);
+        if (Math.abs(u) < 1.15 && gap < B.pull) { const k = (Math.sign(si) * Math.min(gap, B.pullSpeed * dt)); m.x -= c * k; m.z -= s * k; }
+        if (Math.abs(u) > 1.06 || Math.abs(si) > halfBreadth(e.spec.hull, clamp(u, -1, 1)) + B.trigger) continue;
+        this.torpedoHit(e, m.owner, m.owner.spec.mines!.damage, m.x, m.z, clamp(u, -1, 1), si, true);
+        m.dead = true; break;
+      }
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
+
+  // ---------------------------------------------------------------- Endgegner und Sturm
+
+  /** Kündigt ein Trommelfeuer an: der Kreis liegt dort, wo das Ziel bei gleichem Kurs sein wird. */
+  callStrike(owner: Ship, target: Ship) {
+    const B = BALANCE.boss, R = this.rng, k = R.range(0.75, 1.05), r = B.strikeRadius;
+    const s: Strike = { id: this.newId(), owner, x: target.x + target.vx * B.strikeWarn * k + R.gauss() * 45, z: target.z + target.vz * B.strikeWarn * k + R.gauss() * 45, r, t: B.strikeWarn, warn: B.strikeWarn };
+    this.strikes.push(s); this.emit({ type: 'strikeWarn', strike: s });
+  }
+
+  private updateStrikes(dt: number) {
+    if (!this.strikes.length) return;
+    const B = BALANCE.boss;
+    for (const q of this.strikes) {
+      if ((q.t -= dt) > 0) continue;
+      const hits: { ship: Ship; damage: number }[] = [];
+      for (const e of this.ships) {
+        if (!e.alive || e.team === q.owner.team) continue;
+        const d = Math.max(0, dist2(e.x, e.z, q.x, q.z) - e.radius * 0.35); if (d > q.r) continue;
+        const dealt = this.damage(e, B.strikeDamage * (1 - 0.6 * (d / q.r) ** 2) * (e.spec.class === 'freighter' ? 0.6 : 1), q.owner, false);
+        hits.push({ ship: e, damage: dealt }); if (e.alive) this.addFire(e, q.owner, this.rng.range(-0.5, 0.5) * e.radius, 0.35);
+      }
+      this.emit({ type: 'strike', strike: q, hits });
+    }
+    this.strikes = this.strikes.filter((q) => q.t > 0);
+  }
+
+  /** Blitze decken für einen Moment alle Schiffe in der Umgebung auf. */
+  private updateStorm(dt: number) {
+    this.flash.t = Math.max(0, this.flash.t - dt);
+    if (this.weather.storm < 0.05 || (this.nextBolt -= dt * this.weather.storm) > 0) return;
+    const S = BALANCE.storm, R = this.rng, m = this.map.size * 0.9; this.nextBolt = S.interval * R.range(0.5, 1.6);
+    this.flash = { t: S.reveal, x: R.range(-m, m), z: R.range(-m, m) };
+    this.emit({ type: 'lightning', x: this.flash.x, z: this.flash.z });
   }
 
   /** Kann der Werfer in diese Richtung schießen? */
@@ -600,12 +752,12 @@ export class World {
     this.torpedoes = this.torpedoes.filter((t) => !t.dead);
   }
 
-  private torpedoHit(e: Ship, by: Ship, base: number, x: number, z: number, u: number, side: number) {
+  private torpedoHit(e: Ship, by: Ship, base: number, x: number, z: number, u: number, side: number, mine = false) {
     const zone = zoneAt(u), prot = zone === 'mid' ? 1 - e.spec.durability.torpedoProtection : 0.72;
     const d = this.damage(e, base * prot, by, false);
-    by.stats.torpedoHits++;
+    if (mine) by.stats.mineHits++; else by.stats.torpedoHits++;
     if (by.spec.class === 'carrier') by.stats.hits++;
-    this.emit({ type: 'torpedoHit', ship: e, attacker: by, x, z, damage: d });
+    this.emit({ type: mine ? 'mineHit' : 'torpedoHit', ship: e, attacker: by, x, z, damage: d });
     if (!e.alive) return;
     this.addFlood(e, by, side, BALANCE.effects.chance.torpedoFlood * (zone === 'mid' ? 1 - e.spec.durability.torpedoProtection : 1));
     if (zone === 'stern' && e.immune <= 0) { e.rudderJam = Math.max(e.rudderJam, 10); this.emit({ type: 'status', ship: e, attacker: by, what: 'rudder' }); }
@@ -657,7 +809,8 @@ export class World {
       const foe = (1 - s.team) as Team;
       s.visible[s.team] = true;
       if (!s.alive) { s.visible[foe] = false; continue; }
-      const c = Math.min(this.concealmentOf(s), vis);
+      const lit = this.flash.t > 0 && dist2(s.x, s.z, this.flash.x, this.flash.z) < BALANCE.storm.revealRange * 0.6;
+      const c = lit ? BALANCE.storm.revealRange : Math.min(this.concealmentOf(s), vis);
       let seen = false, spotter: Ship | null = null;
       for (const o of this.ships) {
         if (!o.alive || o.team !== foe) continue;
@@ -683,6 +836,14 @@ export class World {
         const r = o.abilityActive > 0 && o.spec.ability.type === 'hydro' ? D.torpedoHydro : D.torpedo;
         if (dist2(t.x, t.z, o.x, o.z) < r) { t.spotted = true; break; }
       }
+    }
+  }
+
+  private spotMines() {
+    const B = BALANCE.mine;
+    for (const m of this.mines) {
+      if (m.spotted || m.age < 0) continue;
+      m.spotted = this.ships.some((o) => o.alive && o.team !== m.owner.team && dist2(m.x, m.z, o.x, o.z) < (o.abilityActive > 0 && o.spec.ability.type === 'hydro' ? B.spotHydro : B.spot));
     }
   }
 

@@ -7,7 +7,9 @@
     { "id": "baltic", "name": "Schrägstreifen", "base": "#9ba4a8", "secondary": "#1d2226", "pattern": 3, "cost": 2200, "league": 1 },
     { "id": "woge", "name": "Woge", "base": "#7f97a0", "secondary": "#31596a", "pattern": 4, "cost": 3000, "league": 2 },
     { "id": "glut", "name": "Glut", "base": "#34383c", "secondary": "#d9661f", "pattern": 1, "cost": 5000, "league": 3 },
-    { "id": "elfenbein", "name": "Elfenbein", "base": "#e8e4d8", "secondary": "#c9a45c", "pattern": 0, "cost": 8000, "league": 4 }
+    { "id": "elfenbein", "name": "Elfenbein", "base": "#e8e4d8", "secondary": "#c9a45c", "pattern": 0, "cost": 8000, "league": 4 },
+    { "id": "polarlicht", "name": "Polarlicht", "base": "#2c3d4d", "secondary": "#4fb39a", "pattern": 4, "cost": 3500, "league": 1 },
+    { "id": "seeungeheuer", "name": "Seeungeheuer", "base": "#1d3a3a", "secondary": "#c8d06a", "pattern": 2, "cost": 0, "league": 0, "goal": "leviathan" }
   ],
   "flags": [
     { "id": "signal", "name": "Signal", "colors": ["#ff7a1a", "#ffffff"], "design": "disc", "cost": 0, "league": 0 },
@@ -15,6 +17,8 @@
     { "id": "kompass", "name": "Kompass", "colors": ["#111418", "#ff7a1a", "#f3f3f0"], "design": "chevron", "cost": 500, "league": 0 },
     { "id": "koralle", "name": "Koralle", "colors": ["#e8505b", "#fff3e6"], "design": "diagonal", "cost": 800, "league": 1 },
     { "id": "gezeiten", "name": "Gezeiten", "colors": ["#0d5c63", "#e6f7f5", "#44a1a0"], "design": "wave", "cost": 1200, "league": 2 },
-    { "id": "admiral", "name": "Admiralswimpel", "colors": ["#1b1b22", "#d8b45a", "#1b1b22"], "design": "stripesV", "cost": 3000, "league": 4 }
+    { "id": "admiral", "name": "Admiralswimpel", "colors": ["#1b1b22", "#d8b45a", "#1b1b22"], "design": "stripesV", "cost": 3000, "league": 4 },
+    { "id": "sturmvogel", "name": "Sturmvogel", "colors": ["#2b3440", "#f4f6f7", "#7fc4e8"], "design": "chevron", "cost": 0, "league": 0, "goal": "storm" },
+    { "id": "minenkette", "name": "Minenkette", "colors": ["#16181c", "#ff7a1a"], "design": "disc", "cost": 0, "league": 0, "goal": "mines" }
   ]
 }

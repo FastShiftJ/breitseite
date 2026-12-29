@@ -16,24 +16,24 @@ export class ShipView {
   private prev: Pose; readonly pose: Pose;
   private recoil: number[]; private prevOff: number[];
   private emit = 0; private smoke = 0; private spray = 0;
-  private hidden = 0;
+  private hidden = 0; private wisps: number[]; private wispT = 0; private lastPitch = 0; private falling = false; private slamAt = 0;
   shown = true;
 
   constructor(readonly ship: Ship, parent: THREE.Object3D, shadows: boolean) {
     this.model = new ShipModel(ship.spec, ship.cosmetics.paint, ship.cosmetics.flag, shadows);
     this.life = ship.life; this.prev = grab(ship); this.pose = grab(ship);
-    this.recoil = ship.turrets.map(() => 0); this.prevOff = ship.turrets.map((t) => t.offset);
+    this.wisps = ship.turrets.map(() => 0); this.recoil = ship.turrets.map(() => 0); this.prevOff = ship.turrets.map((t) => t.offset);
     parent.add(this.model.root);
   }
   capture() { Object.assign(this.prev, grab(this.ship)); this.ship.turrets.forEach((t, i) => { this.prevOff[i] = t.offset; }); }
-  kick(i: number) { this.recoil[i] = 1; }
+  kick(i: number) { this.recoil[i] = 1; this.wisps[i] = 2.4; }
 
   interpolate(a: number) {
     const p = this.prev, s = this.ship, o = this.pose;
     o.x = lerp(p.x, s.x, a); o.y = lerp(p.y, s.y, a); o.z = lerp(p.z, s.z, a); o.h = lerpAngle(p.h, s.heading, a); o.roll = lerp(p.roll, s.roll, a); o.pitch = lerp(p.pitch, s.pitch, a);
   }
 
-  update(dt: number, a: number, cam: THREE.PerspectiveCamera, visible: boolean, fx: Effects, lodBias: number) {
+  update(dt: number, a: number, cam: THREE.PerspectiveCamera, visible: boolean, fx: Effects, lodBias: number, sea = 0) {
     const s = this.ship, o = this.pose, r = this.model.root, L2 = s.radius;
     this.hidden = visible ? 0 : this.hidden + dt;
     this.shown = r.visible = this.hidden < 0.8;
@@ -56,6 +56,16 @@ export class ShipView {
       this.emit--; const f = s.fires[Math.floor(Math.random() * s.fires.length)]; if (!f) break;
       const [x, zz] = at(clamp(f.along, -L2 * 0.8, L2 * 0.75), (Math.random() - 0.5) * s.spec.hull.beam * 0.4); fx.fire(x, o.y + deckHeight(s.spec.hull, f.along / L2) + 3, zz, clamp(L2 / 95, 0.6, 1.3));
     }
+    // Rauchfäden aus den Rohren nach der Salve
+    this.wispT += dt * 9; const puff = this.wispT > 1; if (puff) this.wispT = 0;
+    if (d < 1100) s.turrets.forEach((t, i) => {
+      if (this.wisps[i] <= 0) return; this.wisps[i] -= dt; if (!puff || t.destroyed) return;
+      const c = s.spec.main!.turrets[i], an = (c.facing * Math.PI) / 180 + t.offset, len = s.spec.main!.caliber * 0.043, [x, zz] = at(c.at[0] + Math.cos(an) * len, c.at[2] + Math.sin(an) * len); fx.wisp(x, o.y + deckHeight(s.spec.hull, c.at[0] / L2) + c.at[1] + 2.2 + t.elevation * len, zz, clamp(s.spec.main!.caliber / 300, 0.4, 1.4));
+    });
+    // Schwere See: am tiefsten Punkt des Stampfens schlägt der Bug ein
+    const dp = o.pitch - this.lastPitch; this.lastPitch = o.pitch; this.slamAt -= dt;
+    if (dp < 0) this.falling = true;
+    else if (this.falling && dp > 0) { this.falling = false; if (sea > 0.7 && o.pitch < -0.012 && d < 2600 && this.slamAt <= 0 && s.speed > 3) { this.slamAt = 2.5; const [x, zz] = at(L2 * 0.9, 0); fx.slam(x, o.y + 3, zz, ch, sh, sh * s.speed * 0.8, -ch * s.speed * 0.8, clamp((L2 / 100) * (0.6 + sea * 0.45), 0.6, 1.7)); } }
     if (d < 7000) {
       this.smoke += dt * (d < 1500 ? 5 : 2);
       while (this.smoke > 1) {

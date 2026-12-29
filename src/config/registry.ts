@@ -7,7 +7,7 @@ const shipFiles = import.meta.glob('./ships/*.json', { eager: true, import: 'def
 const mapFiles = import.meta.glob('./maps/*.json', { eager: true, import: 'default' }) as Record<string, MapConfig>;
 
 const classOrder: ShipClass[] = ['battleship', 'cruiser', 'destroyer', 'carrier', 'freighter'];
-const mapOrder = ['offene-see', 'klippenkueste', 'hafen-sankt-elm'];
+const mapOrder = ['offene-see', 'klippenkueste', 'hafen-sankt-elm', 'sturmkap'];
 
 export const SHIPS: ShipConfig[] = Object.values(shipFiles)
   .sort((a, b) => classOrder.indexOf(a.class) - classOrder.indexOf(b.class) || a.tier - b.tier);

@@ -94,6 +94,23 @@ export class Effects {
   sparks(x: number, y: number, z: number, n: number, s: number, vx = 0, vy = 0, vz = 0) {
     for (let i = 0; i < this.n(n); i++) this.particles.spawn({ x, y, z, vx: vx + rr(-60, 60) * s, vy: vy + rr(10, 75) * s, vz: vz + rr(-60, 60) * s, life: rr(0.4, 1.3), s0: 0.5 * s, s1: 0.12, r: 6, g: 2.6, b: 0.7, a: 1, glow: 1, tex: TEX.fire, shape: SHAPE.spark, gravity: 55, drag: 0.8 });
   }
+  /** Dunkle Trümmer, die im Bogen ins Wasser fallen. */
+  debris(x: number, y: number, z: number, n: number, s: number) {
+    for (let i = 0; i < this.n(n); i++) { const w = rr(0.03, 0.12); this.particles.spawn({ x: x + rr(-4, 4) * s, y, z: z + rr(-4, 4) * s, vx: rr(-34, 34) * s, vy: rr(22, 66) * s, vz: rr(-34, 34) * s, life: rr(1.8, 3.6), s0: rr(0.4, 1.1) * s, s1: 0.4 * s, r: w, g: w, b: w, a: 1, shape: SHAPE.spark, gravity: 22, drag: 0.35 }); }
+  }
+  /** Druckwelle, die als heller Ring über das Wasser läuft. */
+  ring(x: number, z: number, s: number) { this.particles.spawn({ x, y: 0, z, life: 1.1, s0: 24 * s, s1: 250 * s, r: 1, g: 1.02, b: 1.05, a: 0.42, tex: TEX.foam, shape: SHAPE.flat }); }
+  /** Dünner Rauchfaden aus einem heißen Rohr. */
+  wisp(x: number, y: number, z: number, s: number) { const w = rr(0.5, 0.7); this.particles.spawn({ x, y, z, vx: rr(-0.6, 0.6), vy: rr(1.5, 3.5), vz: rr(-0.6, 0.6), life: rr(1.2, 2.4), s0: 1.2 * s, s1: rr(5, 10) * s, r: w, g: w, b: w, a: 0.26, drag: 0.6, wind: 1 }); }
+  /** Bug schlägt in eine Welle: breite Gischtwand zu beiden Seiten. */
+  slam(x: number, y: number, z: number, rx: number, rz: number, vx: number, vz: number, s: number) {
+    for (let i = 0; i < this.n(20); i++) { const q = i % 2 ? 1 : -1, v = rr(6, 26) * s; this.particles.spawn({ x: x + rr(-5, 5) * s, y: Math.max(1, y), z: z + rr(-5, 5) * s, vx: vx + rx * q * v, vy: rr(9, 27) * s, vz: vz + rz * q * v, life: rr(1.3, 2.6), s0: 6 * s, s1: rr(16, 32) * s, r: 1.05, g: 1.1, b: 1.13, a: 0.55, gravity: 11, drag: 0.7, wind: 0.6 }); }
+  }
+  /** Rakete des Trommelfeuers: steigt auf (up) oder schlägt steil ein. */
+  rocket(x: number, y: number, z: number, vx: number, vy: number, vz: number) {
+    const P = this.particles; P.spawn({ x, y, z, vx, vy, vz, life: 1.5, s0: 2.4, s1: 1.4, r: 6, g: 2.6, b: 0.8, a: 1, glow: 1, tex: TEX.fire, shape: SHAPE.spark, drag: 0.02 });
+    for (let i = 0; i < this.n(5); i++) { const k = i / 5, w = rr(0.4, 0.6); P.spawn({ x: x + vx * k * 0.8, y: y + vy * k * 0.8, z: z + vz * k * 0.8, vx: rr(-2, 2), vy: rr(-1, 3), vz: rr(-2, 2), life: rr(2, 4), delay: k * 0.8, s0: 3, s1: rr(12, 20), r: w, g: w, b: w, a: 0.42, wind: 0.7 }); }
+  }
   /** Feuerball mit nachziehendem schwarzem Rauch. */
   explosion(x: number, y: number, z: number, s: number, smoke = 1) {
     const P = this.particles;
@@ -156,7 +173,7 @@ export class Effects {
       const b = t.speed * tick * alpha; this.torpA.setXYZW(n++, t.x + Math.sin(t.heading) * b, t.z - Math.cos(t.heading) * b, t.heading, t.dist);
     }
     this.torp.geometry.instanceCount = n; this.torpA.needsUpdate = true;
-    this.rain.visible = rain > 0.04; this.rain.material.uniforms.uAmount.value = rain;
+    this.rain.visible = rain > 0.04; this.rain.material.uniforms.uAmount.value = rain * (1 + rain);
     for (const f of this.lights) { f.t = Math.max(0, f.t - dt); f.l.intensity = f.i * Math.pow(f.t / 0.22, 2); }
   }
   dispose() {

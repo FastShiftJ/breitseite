@@ -43,9 +43,10 @@ export interface HangarState { prep: number; ready: boolean; planes: number }
 export interface MatchStats {
   damage: number; sinks: number; shots: number; hits: number; citadels: number; torpedoHits: number;
   planes: number; captures: number; spotting: number; deaths: number; aliveTime: number; damageTaken: number;
+  mineHits: number; bossSinks: number;
 }
 export const emptyStats = (): MatchStats => ({
-  damage: 0, sinks: 0, shots: 0, hits: 0, citadels: 0, torpedoHits: 0, planes: 0, captures: 0, spotting: 0, deaths: 0, aliveTime: 0, damageTaken: 0,
+  damage: 0, sinks: 0, shots: 0, hits: 0, citadels: 0, torpedoHits: 0, planes: 0, captures: 0, spotting: 0, deaths: 0, aliveTime: 0, damageTaken: 0, mineHits: 0, bossSinks: 0,
 });
 
 export class Ship {
@@ -55,6 +56,10 @@ export class Ship {
   /** Zählt Respawns; das Rendering erkennt daran ein neues Schiff. */
   life = 0;
   respawnIn = 0;
+  /** Angriffswelle, zu der das Schiff gehört (0 = von Anfang an dabei). Bis zum Eintreffen ist `deployed` falsch. */
+  wave = 0; deployed = true;
+  /** Phase des Endgegners (0..2). */
+  phase = 0;
   x = 0; z = 0; y = 0; heading = 0; speed = 0; yawRate = 0; rudder = 0;
   roll = 0; pitch = 0; rollVel = 0; pitchVel = 0; list = 0;
   hp: number;
@@ -68,6 +73,8 @@ export class Ship {
   fired = 0;
   turrets: TurretState[] = [];
   launchers: LauncherState[] = [];
+  /** Minensperren auf Vorrat, Nachladezeit, noch zu werfende Minen der laufenden Sperre und deren Mitte. */
+  mines = { charges: 0, reload: 0, queue: 0, next: 0, x: 0, z: 0 };
   hangar: Record<string, HangarState> = {};
   secTimer: [number, number] = [0, 0];
   visible: [boolean, boolean] = [false, false];
@@ -106,6 +113,7 @@ export class Ship {
       offset: 0, elevation: 0.03, reload: 3, disabled: 0, destroyed: false, aligned: false, fireIn: -1, pendingAmmo: 'ap',
     }));
     this.launchers = (s.torpedoes?.launchers ?? []).map(() => ({ reload: 20 }));
+    this.mines = { charges: s.mines?.charges ?? 0, reload: 0, queue: 0, next: 0, x: 0, z: 0 };
     this.hangar = {};
     for (const q of s.squadrons) this.hangar[q.type] = { prep: q.prep * 0.35, ready: false, planes: q.planes };
     this.path = []; this.pathGoal = { x: NaN, z: NaN, t: 0 };
@@ -138,6 +146,9 @@ export interface Torpedo {
   id: number; owner: Ship; x: number; z: number; heading: number; speed: number; dist: number; range: number;
   damage: number; arming: number; spotted: boolean; dead: boolean;
 }
+export interface Mine { id: number; owner: Ship; x: number; z: number; /** Startpunkt des Wurfs und Flugdauer; `age` ist im Flug negativ. */ fx: number; fz: number; fly: number; age: number; spotted: boolean; dead: boolean }
+/** Angekündigtes Trommelfeuer: Kreis auf dem Wasser, `t` zählt bis zum Einschlag herunter. */
+export interface Strike { id: number; owner: Ship; x: number; z: number; r: number; t: number; warn: number }
 export interface Smoke { id: number; x: number; z: number; age: number; r: number }
 export interface Bomb { id: number; owner: Ship; x: number; z: number; y0: number; t: number; damage: number; pen: number; sx: number; sz: number }
 export type SquadState = 'cruise' | 'attack' | 'return' | 'patrol';
@@ -166,5 +177,14 @@ export type SimEvent =
   | { type: 'ability'; ship: Ship; ability: string }
   | { type: 'damageControl'; ship: Ship }
   | { type: 'squadron'; ship: Ship; squad: Squadron | null; what: 'launch' | 'landed' | 'lost' | 'ready'; kind: SquadronType }
+  | { type: 'mineLaunch'; ship: Ship; x: number; y: number; z: number; dirX: number; dirZ: number }
+  | { type: 'mineDrop'; ship: Ship; x: number; z: number }
+  | { type: 'mineHit'; ship: Ship; attacker: Ship; x: number; z: number; damage: number }
+  | { type: 'strikeWarn'; strike: Strike }
+  | { type: 'strike'; strike: Strike; hits: { ship: Ship; damage: number }[] }
+  | { type: 'boss'; ship: Ship; phase: number }
+  | { type: 'wave'; n: number; total: number; boss: boolean; ships: number }
+  | { type: 'waveClear'; n: number }
+  | { type: 'lightning'; x: number; z: number }
   | { type: 'collision'; ship: Ship; hard: boolean }
   | { type: 'end'; winner: Team | -1; reason: string };

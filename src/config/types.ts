@@ -1,7 +1,7 @@
 /** Datenformate aller Konfigurationsdateien. Einheiten: Meter, Sekunden, Grad, Knoten, Millimeter. */
 
 export type ShipClass = 'battleship' | 'cruiser' | 'destroyer' | 'carrier' | 'freighter';
-export type AbilityType = 'repair' | 'smoke' | 'hydro' | 'fighters';
+export type AbilityType = 'repair' | 'smoke' | 'hydro' | 'fighters' | 'overdrive';
 export type SquadronType = 'recon' | 'dive' | 'torpedo' | 'fighter';
 
 export interface HullConfig {
@@ -57,6 +57,14 @@ export interface TorpedoConfig {
   launchers: { at: [number, number, number]; tubes: number; side: -1 | 0 | 1 }[];
 }
 
+/** Minenwerfer: schleudert eine Minensperre quer zur Schussrichtung an den Zielpunkt. */
+export interface MineConfig {
+  /** Minen je Kette, Ketten auf Vorrat und Sekunden, bis eine Kette nachgeladen ist. */
+  count: number; charges: number; reload: number; damage: number;
+  /** Wurfweite und Abstand zwischen zwei Minen der Sperre (m). */
+  range: number; spacing: number;
+}
+
 export interface SquadronConfig {
   type: SquadronType; planes: number; planeHp: number; speed: number; fuel: number; prep: number;
   /** Schaden je Bombe/Torpedo und Anzahl je Flugzeug. */
@@ -90,6 +98,9 @@ export interface ShipConfig {
   main: GunConfig | null;
   secondary: SecondaryConfig | null;
   torpedoes: TorpedoConfig | null;
+  mines?: MineConfig;
+  /** Endgegner: eigene Lebensleiste, Phasen und Trommelfeuer (siehe BALANCE.boss). */
+  boss?: boolean;
   antiAir: { range: number; dps: number };
   squadrons: SquadronConfig[];
   ability: { type: AbilityType; duration: number; cooldown: number; power: number };
@@ -106,7 +117,9 @@ export type TerrainFeature =
 export interface WeatherKey {
   /** Anteil der Matchdauer (0..1). */
   t: number;
-  fog: number; rain: number; cloud: number; wind: number; windDir: number; sea: number;
+  fog: number; rain: number; cloud: number; wind: number; windDir: number; /** 0..1 normaler Seegang, bis 1,6 schwerer Sturm. */ sea: number;
+  /** Gewitter: 0..1, bestimmt die Häufigkeit der Blitze. */
+  storm?: number;
 }
 
 export interface MapConfig {
@@ -117,6 +130,8 @@ export interface MapConfig {
   spawns: [{ x: number; z: number; heading: number }, { x: number; z: number; heading: number }];
   capturePoints: { id: string; x: number; z: number; radius: number }[];
   convoyRoute: [number, number][];
+  /** Liegeplätze der Versorger für den Modus Hafen verteidigen: [x, z, Kurs]. */
+  anchorage: [number, number, number][];
   /** Uhrzeit zu Beginn und Ende des Matches. */
   hours: [number, number];
   weather: WeatherKey[][];
@@ -137,8 +152,10 @@ export interface ResearchConfig { branches: { id: string; name: string }[]; node
 
 export interface PaintConfig {
   id: string; name: string; base: string; secondary: string; pattern: number; cost: number; league: number;
+  /** Nur über diesen Erfolg erhältlich. */
+  goal?: string;
 }
 export interface FlagConfig {
   id: string; name: string; colors: string[]; design: 'stripesH' | 'stripesV' | 'diagonal' | 'disc' | 'chevron' | 'wave';
-  cost: number; league: number;
+  cost: number; league: number; goal?: string;
 }

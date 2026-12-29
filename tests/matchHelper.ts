@@ -10,7 +10,7 @@ export function runMatch(map: string, mode: ModeId, seed = 7) {
 }
 /** Eine Testdatei pro Karte: vitest verteilt Dateien auf die CPU-Kerne. */
 export function matchTests(map: string) {
-  for (const mode of ['duel', 'tdm', 'conquest', 'convoy'] as ModeId[]) it(`${map} / ${mode} endet regulär`, () => {
+  for (const mode of ['duel', 'tdm', 'conquest', 'convoy', 'defense'] as ModeId[]) it(`${map} / ${mode} endet regulär`, () => {
     const w = runMatch(map, mode);
     expect(w.over).not.toBeNull();
     expect(w.ships.reduce((a, s) => a + s.stats.damage, 0)).toBeGreaterThan(0);
