@@ -21,9 +21,9 @@ src/
     ai/         Bots
   render/       Three.js: Wasser, Himmel, Schiffe, Effekte, Kameras
   input/        Tastatur, Maus, Gamepad und Touch zu einheitlichen Achsen und Aktionen
-  audio/        Synthetischer Klang über Web Audio
+  audio/        Synthetischer Klang und mitgehende Musik über Web Audio
   ui/           HUD, Karte, Menü, Ergebnisbild
-  progression/  Spielstand, Forschung, Ligen, Statistik
+  progression/  Spielstand, Forschung, Ligen, Statistik, Tageseinsätze und Erfolge (goals.ts)
   app/          Ablauf und Spielerführung, verbindet die Module
 ```
 

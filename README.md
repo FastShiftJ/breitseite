@@ -12,15 +12,15 @@ npm run dev
 | Befehl | Zweck |
 | --- | --- |
 | `npm run build` | Typprüfung und Produktions-Build. Ergebnis ist eine einzige Datei: `dist/index.html` |
-| `npm test` | Simulationstests (Ballistik, Panzerung, Karten, Fortschritt, ganze Gefechte, Determinismus) |
+| `npm test` | Simulationstests (Ballistik, Panzerung, Karten, Minen, Endgegner, Fortschritt, ganze Gefechte, Determinismus) |
 | `npm run balance` | Bots fahren auf allen Karten gegeneinander, Ausgabe je Schiff. `SEEDS=7 MODES=convoy npm run balance` grenzt ein |
 
 ## Inhalt
 
-- **Schiffe:** 8 fahrbare in 4 Klassen (Schlachtschiff, Kreuzer, Zerstörer, Flugzeugträger), dazu Frachter
-- **Modi:** Teamgefecht, Eroberung, Geleitschutz, Duell
-- **Karten:** Offene See, Klippenküste, Hafen Sankt Elm, jeweils mit Wetterverlauf und fortschreitender Tageszeit
-- **Fortschritt:** 12 Module je Schiff, 6 Ligen, 8 Anstriche, 6 Flaggen, gespeichert im Browser
+- **Schiffe:** 9 fahrbare in 4 Klassen (Schlachtschiff, Kreuzer, Zerstörer, Flugzeugträger), dazu Frachter und der Endgegner Leviathan
+- **Modi:** Hafen verteidigen (fünf Wellen mit Endgegner), Teamgefecht, Eroberung, Geleitschutz, Duell
+- **Karten:** Offene See, Klippenküste, Hafen Sankt Elm, Sturmkap (hoher Seegang, Blitze), jeweils mit Wetterverlauf und fortschreitender Tageszeit
+- **Fortschritt:** 12 Module je Schiff, 6 Ligen, 10 Anstriche, 8 Flaggen, 15 Erfolge, täglich drei Einsätze, gespeichert im Browser
 
 ## Steuerung
 
@@ -30,7 +30,7 @@ npm run dev
 | Maus | Zielen: seitlich Vorhalt, vertikal Entfernung |
 | Linksklick, Leertaste | Feuern, Torpedos, Angriff der Staffel |
 | Rechtsklick, Umschalt | Geschützansicht, Mausrad vergrößert |
-| 1 / 2 / 3 | Panzergranate, Sprenggranate, Torpedo (Träger: Staffel starten) |
+| 1 / 2 / 3 | Panzergranate, Sprenggranate, Torpedo oder Minensperre (Träger: Staffel starten) |
 | C, M, Tab | Kamera, Übersichtskarte mit Autopilot, Gefechtstabelle |
 | X, F, R, V | Ziel erfassen, Klassenfähigkeit, Schadensabwehr, Staffel zurückrufen |
 

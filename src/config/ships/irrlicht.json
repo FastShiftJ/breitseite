@@ -8,9 +8,9 @@
   "durability": { "hp": 23500, "armor": { "bow": 13, "belt": 20, "stern": 13, "deck": 13, "turret": 20, "superstructure": 10 }, "torpedoProtection": 0.05 },
   "concealment": 5300,
   "main": {
-    "caliber": 120, "reload": 4.4, "range": 7900, "muzzleVelocity": 850, "turnRate": 17, "dispersion": [35, 45],
+    "caliber": 120, "reload": 5.2, "range": 7600, "muzzleVelocity": 850, "turnRate": 17, "dispersion": [35, 45],
     "ap": { "damage": 2250, "penetration": 140 },
-    "he": { "damage": 1500, "penetration": 24, "fireChance": 0.075 },
+    "he": { "damage": 1500, "penetration": 24, "fireChance": 0.065 },
     "turrets": [
       { "at": [49, 0.6, 0], "barrels": 2, "facing": 0, "arc": 148 },
       { "at": [37, 3.1, 0], "barrels": 2, "facing": 0, "arc": 150 },
@@ -19,7 +19,7 @@
   },
   "secondary": null,
   "torpedoes": null,
-  "mines": { "count": 5, "charges": 2, "reload": 52, "damage": 5800, "range": 5600, "spacing": 95 },
+  "mines": { "count": 5, "charges": 2, "reload": 52, "damage": 4300, "range": 5600, "spacing": 95 },
   "antiAir": { "range": 3300, "dps": 64 },
   "squadrons": [],
   "ability": { "type": "overdrive", "duration": 15, "cooldown": 48, "power": 0.38 },

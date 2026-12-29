@@ -29,6 +29,10 @@ Drei Orte, sonst keine Zahlen im Code verstreut:
 | `detection.firingReveal` | Schießen verrät die Position weiter |
 | `ai.*.aimError` | Bots treffen schlechter |
 | `match.convoyHull` | Frachter halten je Karte mehr aus |
+| `ballistics.rollDispersion`, `rollFree` | Seegang verreißt Salven stärker, ruhiges Schiff trifft besser |
+| `mine.*`, `ships/irrlicht.json` | Sog, Schärfung und Entdeckung von Minen, Schaden je Mine |
+| `defense.waves` | mehr Angreifer je Welle (Anteil der eigenen Teamgröße) |
+| `boss.hpBase`, `hpPerShip`, `strike*` | Endgegner hält mehr aus, Trommelfeuer trifft härter |
 
 ## Gemessene Werte
 
@@ -57,5 +61,9 @@ Werte je Schiff aus 27 Gefechten (alle Modi außer Duell):
 | Windhund | 54.300 | 1,4 | 2,2 |
 | Albatros | 26.600 | 0,6 | 0,3 |
 | Kondor | 52.100 | 0,7 | 0,2 |
+
+Update „Hafen und Sturm“, Teamgefecht auf vier Karten, je fünf Gefechte, kurz vor der letzten Feinabstimmung der Irrlicht (Schaden je Mine danach von 4.900 auf 4.300 gesenkt): Irrlicht 101.500, Säbel 69.100, Windhund 50.200, Nordlicht 97.600, Wotan 70.400.
+
+Hafen verteidigen, nur Bots, 6 Schiffe, je Karte, gemessen vor den letzten Senkungen der Irrlicht: Rekrut 8 Siege in 8 Gefechten, Admiral 1 Sieg in 4. Mit den endgültigen Werten: Veteran 7 Siege in 8. Dauer 9 bis 15 min.
 
 Einordnung: Träger verursachen in Bot-Händen wenig Schaden, verlieren dafür kaum ein Schiff und klären auf. Wotan liegt trotz höherer Stufe hinter Nordlicht und ist der erste Kandidat zum Nachstellen. Bots spielen anders als Menschen, die Werte sind ein Ausgangspunkt.
